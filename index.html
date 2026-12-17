@@ -2,1134 +2,1418 @@
 <html lang="cs">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>NEON HOPPER</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>CS:GO 3D - Dust2 Tactical</title>
+    <!-- Tailwind CSS for clean HUD layout -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Three.js Library -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@600;700&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
     <style>
-        :root {
-            --bg-color: #05050d;
-            --neon-cyan: #00f5d4;
-            --neon-pink: #ff007f;
-            --neon-red: #ff0044;
-            --neon-yellow: #ffe600;
-            --ui-bg: rgba(7, 7, 20, 0.88);
-        }
-
         * {
-            box-sizing: border-box;
             margin: 0;
             padding: 0;
+            box-sizing: border-box;
             user-select: none;
             -webkit-user-select: none;
         }
-
-        body {
-            background-color: var(--bg-color);
-            background-image: radial-gradient(circle at 50% 50%, #12102b 0%, #05050d 100%);
-            color: #ffffff;
-            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            height: 100vh;
-            overflow: hidden;
-        }
-
-        #game-container {
-            position: relative;
-            box-shadow: 0 0 35px rgba(0, 245, 212, 0.25), 0 0 12px rgba(255, 0, 127, 0.2);
-            border: 2px solid rgba(0, 245, 212, 0.45);
-            border-radius: 10px;
-            overflow: hidden;
-            background: #070714;
-        }
-
-        canvas {
-            display: block;
-            background-color: #070714;
-        }
-
-        /* HUD - herní rozhraní */
-        #hud {
-            position: absolute;
-            top: 0;
-            left: 0;
+        body, html {
             width: 100%;
-            padding: 15px 20px;
-            display: flex;
-            justify-content: space-between;
-            align-items: flex-start;
+            height: 100%;
+            overflow: hidden;
+            background-color: #111;
+            font-family: 'Rajdhani', 'Inter', sans-serif;
+        }
+        #game-canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* CS:GO Classic Dynamic Crosshair */
+        #crosshair {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
             pointer-events: none;
-            z-index: 10;
-        }
-
-        .score-box {
-            display: flex;
-            flex-direction: column;
-            gap: 4px;
-            text-shadow: 0 0 8px rgba(0, 245, 212, 0.8);
-        }
-
-        .score-label {
-            font-size: 11px;
-            letter-spacing: 1.5px;
-            color: rgba(255, 255, 255, 0.75);
-            text-transform: uppercase;
-        }
-
-        .score-val {
-            font-size: 26px;
-            font-weight: 800;
-            color: var(--neon-cyan);
-            line-height: 1;
-        }
-
-        .high-score-val {
-            font-size: 15px;
-            font-weight: 700;
-            color: var(--neon-yellow);
-            text-shadow: 0 0 8px rgba(255, 230, 0, 0.65);
-        }
-
-        #mute-btn {
-            pointer-events: auto;
-            background: rgba(15, 15, 35, 0.78);
-            border: 1px solid rgba(0, 245, 212, 0.55);
-            color: var(--neon-cyan);
-            border-radius: 50%;
-            width: 42px;
-            height: 42px;
-            font-size: 18px;
-            cursor: pointer;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            transition: all 0.2s ease;
-            box-shadow: 0 0 12px rgba(0, 245, 212, 0.25);
-        }
-
-        #mute-btn:hover {
-            background: rgba(0, 245, 212, 0.2);
-            transform: scale(1.08);
-        }
-
-        /* Překryvné obrazovky (Start / Game Over) */
-        .overlay {
-            position: absolute;
-            inset: 0;
-            background: var(--ui-bg);
-            backdrop-filter: blur(5px);
-            display: flex;
-            flex-direction: column;
-            justify-content: center;
-            align-items: center;
-            text-align: center;
-            padding: 30px;
             z-index: 20;
-            transition: opacity 0.25s ease;
+            transition: opacity 0.1s;
         }
+        .ch-line {
+            position: absolute;
+            background-color: #00ff66;
+            box-shadow: 0 0 2px #000;
+            transition: transform 0.05s ease-out;
+        }
+        .ch-top { width: 2px; height: 8px; left: -1px; bottom: 5px; }
+        .ch-bottom { width: 2px; height: 8px; left: -1px; top: 5px; }
+        .ch-left { width: 8px; height: 2px; top: -1px; right: 5px; }
+        .ch-right { width: 8px; height: 2px; top: -1px; left: 5px; }
+        .ch-dot { width: 2px; height: 2px; left: -1px; top: -1px; background-color: #00ff66; }
 
-        .overlay.hidden {
-            opacity: 0;
+        /* Hitmarker Overlay */
+        #hitmarker {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%) rotate(45deg);
+            width: 24px;
+            height: 24px;
             pointer-events: none;
+            z-index: 21;
+            opacity: 0;
+            transition: opacity 0.08s ease-out;
+        }
+        #hitmarker::before, #hitmarker::after {
+            content: '';
+            position: absolute;
+            background-color: #ffffff;
+            box-shadow: 0 0 4px #ff0000;
+        }
+        #hitmarker::before { width: 2px; height: 24px; left: 11px; top: 0; }
+        #hitmarker::after { width: 24px; height: 2px; left: 0; top: 11px; }
+
+        /* AWP Sniper Scope Overlay */
+        #sniper-scope {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 19;
+            display: none;
+            background: radial-gradient(circle at center, transparent 32%, rgba(0,0,0,0.95) 35%, #000 100%);
+        }
+        #sniper-scope::before {
+            content: '';
+            position: absolute;
+            top: 50%; left: 0; right: 0; height: 1px; background: rgba(0,0,0,0.85);
+        }
+        #sniper-scope::after {
+            content: '';
+            position: absolute;
+            left: 50%; top: 0; bottom: 0; width: 1px; background: rgba(0,0,0,0.85);
         }
 
-        .title {
-            font-size: 46px;
-            font-weight: 900;
-            letter-spacing: 3px;
-            margin-bottom: 12px;
-            color: #fff;
-            text-shadow: 0 0 10px var(--neon-cyan), 0 0 25px var(--neon-cyan), 0 0 40px var(--neon-pink);
-            line-height: 1.05;
+        /* Damage Vignette */
+        #damage-flash {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 18;
+            box-shadow: inset 0 0 120px rgba(255, 0, 0, 0);
+            transition: box-shadow 0.15s ease-out;
         }
 
-        .subtitle {
-            font-size: 14px;
-            color: rgba(255, 255, 255, 0.78);
-            letter-spacing: 1px;
-            margin-bottom: 28px;
-        }
-
-        .keys-hint {
-            display: flex;
-            gap: 8px;
-            margin-bottom: 34px;
-            align-items: center;
-            font-size: 13px;
-            color: #a0e8de;
-        }
-
-        .key {
-            border: 1px solid rgba(0, 245, 212, 0.55);
-            padding: 4px 10px;
-            border-radius: 5px;
-            background: rgba(0, 245, 212, 0.12);
-            font-weight: bold;
-        }
-
-        .btn-primary {
-            background: transparent;
-            color: var(--neon-cyan);
-            border: 2px solid var(--neon-cyan);
-            padding: 14px 42px;
-            font-size: 18px;
-            font-weight: 800;
-            letter-spacing: 2px;
-            border-radius: 8px;
-            cursor: pointer;
-            text-transform: uppercase;
-            box-shadow: 0 0 16px rgba(0, 245, 212, 0.4), inset 0 0 10px rgba(0, 245, 212, 0.2);
-            transition: all 0.2s ease;
-        }
-
-        .btn-primary:hover {
-            background: var(--neon-cyan);
-            color: #05050d;
-            box-shadow: 0 0 28px var(--neon-cyan);
-            transform: translateY(-2px);
-        }
-
-        .death-reason {
-            font-size: 16px;
-            color: var(--neon-red);
-            font-weight: 700;
-            margin-bottom: 20px;
-            text-shadow: 0 0 10px rgba(255, 0, 68, 0.75);
-        }
-
-        .final-stats {
-            display: flex;
-            gap: 30px;
-            margin-bottom: 30px;
-            background: rgba(255, 255, 255, 0.05);
-            padding: 15px 30px;
-            border-radius: 8px;
+        /* HUD Glass Styling */
+        .cs-hud-box {
+            background: linear-gradient(135deg, rgba(15, 23, 30, 0.8), rgba(10, 15, 20, 0.65));
             border: 1px solid rgba(255, 255, 255, 0.12);
+            backdrop-filter: blur(6px);
+            border-radius: 6px;
         }
 
-        .stat-item {
-            display: flex;
-            flex-direction: column;
-            gap: 4px;
+        /* Radar Minimap */
+        #radar-canvas {
+            border-radius: 50%;
+            border: 2px solid rgba(255, 255, 255, 0.25);
+            background: rgba(15, 20, 25, 0.85);
+            box-shadow: 0 4px 15px rgba(0,0,0,0.6);
         }
 
-        .stat-item span:first-child {
-            font-size: 11px;
-            color: rgba(255, 255, 255, 0.65);
+        /* Killfeed Animation */
+        @keyframes fadeSlide {
+            0% { opacity: 0; transform: translateX(20px); }
+            10% { opacity: 1; transform: translateX(0); }
+            85% { opacity: 1; }
+            100% { opacity: 0; }
+        }
+        .kill-entry {
+            animation: fadeSlide 4.5s forwards;
+        }
+
+        /* Menu Backdrop */
+        .menu-overlay {
+            background: radial-gradient(circle at center, rgba(20, 28, 36, 0.85), rgba(5, 8, 12, 0.96));
+            backdrop-filter: blur(8px);
+        }
+
+        .cs-btn {
+            background: linear-gradient(90deg, #e67e22, #d35400);
+            border: 1px solid #f39c12;
+            transition: all 0.15s ease;
             text-transform: uppercase;
+            letter-spacing: 1.5px;
         }
-
-        .stat-item span:last-child {
-            font-size: 26px;
-            font-weight: 800;
+        .cs-btn:hover {
+            transform: scale(1.03);
+            filter: brightness(1.15);
+            box-shadow: 0 0 20px rgba(230, 126, 34, 0.5);
+        }
+        .buy-item {
+            background: rgba(30, 40, 50, 0.85);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            transition: all 0.15s ease;
+        }
+        .buy-item:hover:not(:disabled) {
+            background: rgba(230, 126, 34, 0.25);
+            border-color: #f39c12;
         }
     </style>
 </head>
 <body>
 
-<div id="game-container">
-    <canvas id="gameCanvas"></canvas>
+    <!-- 3D WebGL Canvas -->
+    <canvas id="game-canvas"></canvas>
 
-    <!-- HUD -->
-    <div id="hud">
-        <div class="score-box">
-            <span class="score-label">Skóre</span>
-            <span class="score-val" id="score-display">0</span>
-            <span class="high-score-val">Rekord: <span id="highscore-display">0</span></span>
-        </div>
-        <button id="mute-btn" title="Zapnout/Vypnout zvuk">🔊</button>
+    <!-- Damage Vignette -->
+    <div id="damage-flash"></div>
+
+    <!-- AWP Scope Overlay -->
+    <div id="sniper-scope"></div>
+
+    <!-- Dynamic Crosshair -->
+    <div id="crosshair">
+        <div class="ch-line ch-top" id="ch-top"></div>
+        <div class="ch-line ch-bottom" id="ch-bottom"></div>
+        <div class="ch-line ch-left" id="ch-left"></div>
+        <div class="ch-line ch-right" id="ch-right"></div>
+        <div class="ch-dot"></div>
     </div>
 
-    <!-- Úvodní obrazovka -->
-    <div id="start-screen" class="overlay">
-        <h1 class="title">NEON<br>HOPPER</h1>
-        <p class="subtitle">Přejdi neonovým městem, vyhni se vznášedlům a laserům.</p>
-        <div class="keys-hint">
-            <span class="key">ŠIPKY</span> nebo <span class="key">W A S D</span>
-        </div>
-        <button id="start-btn" class="btn-primary">HRÁT</button>
-    </div>
+    <!-- Hitmarker -->
+    <div id="hitmarker"></div>
 
-    <!-- Game Over obrazovka -->
-    <div id="gameover-screen" class="overlay hidden">
-        <h2 class="title" style="font-size: 36px; text-shadow: 0 0 15px var(--neon-red);">KONEC HRY</h2>
-        <div id="death-reason" class="death-reason">Srazilo tě vznášedlo</div>
-        <div class="final-stats">
-            <div class="stat-item">
-                <span>Skóre</span>
-                <span id="final-score" style="color: var(--neon-cyan);">0</span>
+    <!-- In-Game HUD -->
+    <div id="hud" class="fixed inset-0 pointer-events-none z-10 hidden p-3 sm:p-5 flex flex-col justify-between">
+        
+        <!-- Top Bar: Radar | Scoreboard & Timer | Kill Feed -->
+        <div class="flex justify-between items-start w-full">
+            
+            <!-- Left: Radar Minimap -->
+            <div class="flex flex-col items-center">
+                <canvas id="radar-canvas" width="130" height="130" class="w-24 h-24 sm:w-32 sm:h-32"></canvas>
+                <div class="mt-1 px-2 py-0.5 cs-hud-box text-[11px] font-bold text-amber-400 tracking-wider">
+                    DUST2 • LONG A
+                </div>
             </div>
-            <div class="stat-item">
-                <span>Rekord</span>
-                <span id="final-highscore" style="color: var(--neon-yellow);">0</span>
+
+            <!-- Center: Score & Round Timer -->
+            <div class="flex items-center space-x-2 sm:space-x-3 cs-hud-box px-3 sm:px-5 py-1.5 text-white shadow-lg">
+                <div class="text-center">
+                    <div class="text-[10px] text-sky-400 font-bold leading-none">CT</div>
+                    <div id="score-ct" class="text-xl sm:text-2xl font-extrabold leading-tight">0</div>
+                </div>
+                <div class="flex flex-col items-center px-3 border-x border-white/15">
+                    <div id="round-timer" class="text-xl sm:text-2xl font-bold text-amber-300 tracking-widest leading-none">1:45</div>
+                    <div id="round-label" class="text-[10px] text-gray-300 uppercase tracking-wider mt-0.5">KOLO 1</div>
+                </div>
+                <div class="text-center">
+                    <div class="text-[10px] text-orange-400 font-bold leading-none">T</div>
+                    <div id="score-t" class="text-xl sm:text-2xl font-extrabold leading-tight">0</div>
+                </div>
+            </div>
+
+            <!-- Right: Kill Feed -->
+            <div id="kill-feed" class="flex flex-col items-end space-y-1.5 w-48 sm:w-64"></div>
+        </div>
+
+        <!-- Center Banner (Round Won / Lost) -->
+        <div id="round-banner" class="self-center px-8 py-3 cs-hud-box border-amber-500/50 text-center hidden transform transition-all">
+            <div id="round-banner-title" class="text-3xl sm:text-4xl font-extrabold text-amber-400 tracking-widest uppercase">VÍTĚZSTVÍ</div>
+            <div id="round-banner-sub" class="text-sm text-gray-200 tracking-wider mt-1">Všichni teroristé eliminováni</div>
+        </div>
+
+        <!-- Bottom Bar: HP/Armor/Money | Weapon & Ammo -->
+        <div class="flex justify-between items-end w-full">
+            
+            <!-- Bottom Left: Health, Armor & Money -->
+            <div class="flex items-end space-x-2 sm:space-x-3">
+                <div class="cs-hud-box px-3 sm:px-4 py-2 flex items-center space-x-4 text-white">
+                    <!-- Health -->
+                    <div class="flex items-center space-x-1.5">
+                        <span class="text-green-400 text-lg font-bold">+</span>
+                        <span id="hud-hp" class="text-2xl sm:text-3xl font-extrabold tracking-tight">100</span>
+                    </div>
+                    <!-- Armor -->
+                    <div class="flex items-center space-x-1.5 border-l border-white/15 pl-3">
+                        <span class="text-sky-400 text-sm">🛡</span>
+                        <span id="hud-armor" class="text-xl sm:text-2xl font-bold text-gray-200">100</span>
+                    </div>
+                </div>
+                <!-- Money -->
+                <div class="cs-hud-box px-3 py-2 text-green-400 font-extrabold text-lg sm:text-xl tracking-wide">
+                    $<span id="hud-money">1600</span>
+                </div>
+            </div>
+
+            <!-- Bottom Right: Weapon Name & Ammo -->
+            <div class="flex flex-col items-end space-y-1.5">
+                <!-- Weapon Switcher Badges -->
+                <div class="flex space-x-1.5 text-[11px] font-bold">
+                    <div id="slot-1" class="px-2 py-0.5 rounded bg-amber-500/80 text-black">[1] AK-47</div>
+                    <div id="slot-2" class="px-2 py-0.5 rounded bg-black/50 text-gray-300 border border-white/10">[2] AWP</div>
+                    <div id="slot-3" class="px-2 py-0.5 rounded bg-black/50 text-gray-300 border border-white/10">[3] USP-S</div>
+                </div>
+                <div class="cs-hud-box px-4 py-2 flex items-center space-x-4 text-white">
+                    <div class="text-right">
+                        <div id="hud-weapon" class="text-sm sm:text-base font-bold text-amber-300 uppercase tracking-wider leading-none">AK-47</div>
+                        <div id="hud-reload-hint" class="text-[10px] text-gray-400 mt-0.5">[R] Přebít • [B] Obchod</div>
+                    </div>
+                    <div class="border-l border-white/15 pl-3 flex items-baseline space-x-1">
+                        <span id="hud-ammo" class="text-3xl sm:text-4xl font-extrabold leading-none">30</span>
+                        <span id="hud-reserve" class="text-sm sm:text-base text-gray-400 font-bold">/ 90</span>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- Buy Menu Overlay (Press B) -->
+    <div id="buy-menu" class="fixed inset-0 z-30 menu-overlay hidden items-center justify-center p-4">
+        <div class="cs-hud-box w-full max-w-2xl p-6 text-white shadow-2xl border-amber-500/30">
+            <div class="flex justify-between items-center border-b border-white/15 pb-3 mb-4">
+                <div>
+                    <h2 class="text-2xl font-extrabold text-amber-400 tracking-wider">OBCHOD SE ZBRANĚMI</h2>
+                    <p class="text-xs text-gray-300">Stiskni [B] nebo [ESC] pro zavření</p>
+                </div>
+                <div class="text-2xl font-extrabold text-green-400">$<span id="buy-money">1600</span></div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-5">
+                <button class="buy-item p-3 rounded text-left flex justify-between items-center" onclick="buyItem('ak47')">
+                    <div>
+                        <div class="font-bold text-amber-300 text-lg">AK-47</div>
+                        <div class="text-xs text-gray-300">Útočná puška • Vysoké poškození</div>
+                    </div>
+                    <div class="font-bold text-green-400">$2700</div>
+                </button>
+                <button class="buy-item p-3 rounded text-left flex justify-between items-center" onclick="buyItem('awp')">
+                    <div>
+                        <div class="font-bold text-amber-300 text-lg">AWP Sniper</div>
+                        <div class="text-xs text-gray-300">Jeden výstřel = Kill • Zoom [RMB]</div>
+                    </div>
+                    <div class="font-bold text-green-400">$4750</div>
+                </button>
+                <button class="buy-item p-3 rounded text-left flex justify-between items-center" onclick="buyItem('armor')">
+                    <div>
+                        <div class="font-bold text-sky-300 text-lg">Kevlar + Helma</div>
+                        <div class="text-xs text-gray-300">Obnoví brnění na 100%</div>
+                    </div>
+                    <div class="font-bold text-green-400">$1000</div>
+                </button>
+                <button class="buy-item p-3 rounded text-left flex justify-between items-center" onclick="buyItem('medkit')">
+                    <div>
+                        <div class="font-bold text-green-300 text-lg">Lékárnička</div>
+                        <div class="text-xs text-gray-300">Obnoví zdraví na 100 HP</div>
+                    </div>
+                    <div class="font-bold text-green-400">$600</div>
+                </button>
+            </div>
+
+            <div class="flex justify-end">
+                <button onclick="closeBuyMenu()" class="cs-btn px-6 py-2 rounded font-bold text-white cursor-pointer">
+                    ZPĚT DO HRY
+                </button>
             </div>
         </div>
-        <button id="restart-btn" class="btn-primary">HRÁT ZNOVU</button>
-        <p class="subtitle" style="margin-top: 15px; margin-bottom: 0; font-size: 12px;">nebo stiskni MEZERNÍK / ENTER</p>
     </div>
-</div>
 
-<script>
-/**
- * ==========================================
- * NEON HOPPER - Kompletní herní engine
- * ==========================================
- */
+    <!-- Main Menu / Start Screen -->
+    <div id="start-menu" class="fixed inset-0 z-40 menu-overlay flex flex-col items-center justify-center p-4 text-center">
+        <div class="mb-2 px-3 py-1 rounded bg-amber-500/20 border border-amber-500/40 text-amber-400 text-xs font-bold tracking-widest uppercase">
+            3D WebGL Tactical Shooter
+        </div>
+        <h1 class="text-5xl sm:text-7xl font-extrabold text-white tracking-wider drop-shadow-lg">
+            CS:<span class="text-amber-500">GO</span> <span class="text-2xl sm:text-4xl text-gray-300">DUST2</span>
+        </h1>
+        <p class="mt-3 text-gray-300 max-w-md text-sm sm:text-base">
+            Eliminuj tým nepřátelských botů v taktické aréně. Využívej krytí, míření a zbraně z obchodu.
+        </p>
 
-const canvas = document.getElementById('gameCanvas');
-const ctx = canvas.getContext('2d');
+        <button id="play-btn" class="mt-8 cs-btn px-10 py-3.5 rounded-lg text-white font-extrabold text-xl shadow-2xl cursor-pointer">
+            HRÁT NYNÍ
+        </button>
 
-// UI Elementy
-const scoreDisplay = document.getElementById('score-display');
-const highscoreDisplay = document.getElementById('highscore-display');
-const startScreen = document.getElementById('start-screen');
-const gameoverScreen = document.getElementById('gameover-screen');
-const startBtn = document.getElementById('start-btn');
-const restartBtn = document.getElementById('restart-btn');
-const muteBtn = document.getElementById('mute-btn');
-const deathReasonEl = document.getElementById('death-reason');
-const finalScoreEl = document.getElementById('final-score');
-const finalHighscoreEl = document.getElementById('final-highscore');
+        <!-- Controls Guide -->
+        <div class="mt-8 grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs text-gray-300 max-w-xl w-full">
+            <div class="cs-hud-box p-2.5"><span class="text-amber-400 font-bold block">WASD</span>Pohyb</div>
+            <div class="cs-hud-box p-2.5"><span class="text-amber-400 font-bold block">MYŠ + LMB</span>Rozhlížení / Střelba</div>
+            <div class="cs-hud-box p-2.5"><span class="text-amber-400 font-bold block">RMB / 1-2-3</span>Scope / Zbraně</div>
+            <div class="cs-hud-box p-2.5"><span class="text-amber-400 font-bold block">R / B / SPACE</span>Přebít / Obchod / Skok</div>
+        </div>
+    </div>
 
-// Konfigurace mřížky a plátna
-const TILE_SIZE = 50;
-const COLS = 11;
-const CANVAS_WIDTH = COLS * TILE_SIZE; // 550 px
-const CANVAS_HEIGHT = Math.min(700, Math.max(550, window.innerHeight - 40));
+    <script>
+        /**
+         * =========================================================
+         * PROCEDURAL WEB AUDIO SYNTHESIZER (No external audio files)
+         * =========================================================
+         */
+        class SoundEngine {
+            constructor() {
+                this.ctx = null;
+            }
+            init() {
+                if (!this.ctx) {
+                    this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+                }
+                if (this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+            // Synthesize gunshots using filtered noise bursts + punchy oscillators
+            playShot(weaponType) {
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
 
-canvas.width = CANVAS_WIDTH;
-canvas.height = CANVAS_HEIGHT;
+                // Noise buffer for gunpowder crack
+                const bufferSize = this.ctx.sampleRate * (weaponType === 'awp' ? 0.55 : 0.18);
+                const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+                const data = buffer.getChannelData(0);
+                for (let i = 0; i < bufferSize; i++) {
+                    data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.25));
+                }
 
-// Zvukový engine (Web Audio API)
-const AudioEngine = {
-    ctx: null,
-    muted: false,
-    init() {
-        if (!this.ctx) {
-            const AudioCtx = window.AudioContext || window.webkitAudioContext;
-            if (AudioCtx) this.ctx = new AudioCtx();
+                const noise = this.ctx.createBufferSource();
+                noise.buffer = buffer;
+
+                const filter = this.ctx.createBiquadFilter();
+                if (weaponType === 'ak47') {
+                    filter.type = 'bandpass';
+                    filter.frequency.setValueAtTime(1100, now);
+                    filter.Q.value = 0.8;
+                } else if (weaponType === 'awp') {
+                    filter.type = 'lowpass';
+                    filter.frequency.setValueAtTime(900, now);
+                } else {
+                    // USP-S silenced pew
+                    filter.type = 'highpass';
+                    filter.frequency.setValueAtTime(1400, now);
+                }
+
+                const gain = this.ctx.createGain();
+                gain.gain.setValueAtTime(weaponType === 'awp' ? 0.85 : (weaponType === 'usps' ? 0.22 : 0.45), now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + (weaponType === 'awp' ? 0.5 : 0.16));
+
+                noise.connect(filter);
+                filter.connect(gain);
+                gain.connect(this.ctx.destination);
+                noise.start(now);
+
+                // Sub bass punch
+                const osc = this.ctx.createOscillator();
+                const oscGain = this.ctx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(weaponType === 'awp' ? 140 : 180, now);
+                osc.frequency.exponentialRampToValueAtTime(35, now + 0.12);
+                oscGain.gain.setValueAtTime(weaponType === 'awp' ? 0.7 : 0.25, now);
+                oscGain.gain.exponentialRampToValueAtTime(0.01, now + 0.15);
+                osc.connect(oscGain);
+                oscGain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.15);
+            }
+            playHitmarker(isHeadshot = false) {
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = isHeadshot ? 'square' : 'sine';
+                osc.frequency.setValueAtTime(isHeadshot ? 1400 : 880, now);
+                osc.frequency.exponentialRampToValueAtTime(isHeadshot ? 1900 : 440, now + 0.06);
+                gain.gain.setValueAtTime(0.18, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.07);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.07);
+            }
+            playReload() {
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(320, now);
+                osc.frequency.setValueAtTime(480, now + 0.12);
+                gain.gain.setValueAtTime(0.12, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.2);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.2);
+            }
         }
-        if (this.ctx && this.ctx.state === 'suspended') {
-            this.ctx.resume();
-        }
-    },
-    toggleMute() {
-        this.muted = !this.muted;
-        muteBtn.textContent = this.muted ? '🔇' : '🔊';
-    },
-    playJump() {
-        if (this.muted || !this.ctx) return;
-        const osc = this.ctx.createOscillator();
-        const gain = this.ctx.createGain();
-        osc.type = 'triangle';
-        const now = this.ctx.currentTime;
-        osc.frequency.setValueAtTime(220, now);
-        osc.frequency.exponentialRampToValueAtTime(520, now + 0.09);
-        gain.gain.setValueAtTime(0.12, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
-        osc.connect(gain);
-        gain.connect(this.ctx.destination);
-        osc.start(now);
-        osc.stop(now + 0.12);
-    },
-    playCoin() {
-        if (this.muted || !this.ctx) return;
-        const now = this.ctx.currentTime;
-        [660, 990].forEach((freq, i) => {
-            const osc = this.ctx.createOscillator();
-            const gain = this.ctx.createGain();
-            osc.type = 'sine';
-            osc.frequency.setValueAtTime(freq, now + i * 0.06);
-            gain.gain.setValueAtTime(0.12, now + i * 0.06);
-            gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.06 + 0.15);
-            osc.connect(gain);
-            gain.connect(this.ctx.destination);
-            osc.start(now + i * 0.06);
-            osc.stop(now + i * 0.06 + 0.16);
-        });
-    },
-    playLaserWarn() {
-        if (this.muted || !this.ctx) return;
-        const osc = this.ctx.createOscillator();
-        const gain = this.ctx.createGain();
-        osc.type = 'sawtooth';
-        const now = this.ctx.currentTime;
-        osc.frequency.setValueAtTime(140, now);
-        osc.frequency.linearRampToValueAtTime(180, now + 0.08);
-        gain.gain.setValueAtTime(0.03, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
-        osc.connect(gain);
-        gain.connect(this.ctx.destination);
-        osc.start(now);
-        osc.stop(now + 0.11);
-    },
-    playGameOver() {
-        if (this.muted || !this.ctx) return;
-        const osc = this.ctx.createOscillator();
-        const gain = this.ctx.createGain();
-        osc.type = 'sawtooth';
-        const now = this.ctx.currentTime;
-        osc.frequency.setValueAtTime(300, now);
-        osc.frequency.exponentialRampToValueAtTime(45, now + 0.45);
-        gain.gain.setValueAtTime(0.18, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.48);
-        osc.connect(gain);
-        gain.connect(this.ctx.destination);
-        osc.start(now);
-        osc.stop(now + 0.5);
-    }
-};
 
-// Herní stav
-let gameState = 'START'; // START, PLAYING, GAMEOVER
-let lanes = new Map();   // key: row index (0, 1, 2...), value: lane object
-let maxGeneratedRow = -1;
-let particles = [];
-let bonusScore = 0;
-let highestRow = 0;
-let highScore = parseInt(localStorage.getItem('neon_hopper_highscore') || '0', 10);
-let cameraY = 0;         // Světová Y souřadnice spodního okraje obrazovky (roste nahoru)
-let hasMoved = false;
-let globalTime = 0;
-let lastFrameTime = 0;
-let inputQueue = [];
+        const audio = new SoundEngine();
 
-// Hráč (Robot)
-const player = {
-    col: Math.floor(COLS / 2),
-    row: 0,
-    x: Math.floor(COLS / 2) * TILE_SIZE,
-    y: 0,
-    facing: 'up', // up, down, left, right
-    isJumping: false,
-    jumpTimer: 0,
-    jumpDuration: 0.125, // 125 ms
-    startX: 0,
-    startY: 0,
-    targetX: 0,
-    targetY: 0,
-    targetCol: 0,
-    targetRow: 0,
-    scale: 1
-};
-
-// Pomocné funkce pro převod souřadnic
-function worldYToScreenY(worldY) {
-    // worldY = 0 je úplně dole na startu; směrem nahoru roste
-    return CANVAS_HEIGHT - (worldY - cameraY) - TILE_SIZE;
-}
-
-function getDifficultyMultiplier() {
-    // Každých 15 řádků mírné zrychlení (max 1.85x)
-    return Math.min(1.85, 1 + Math.floor(highestRow / 15) * 0.08);
-}
-
-// Spawn částic (jiskry, sebrání buňky)
-function spawnParticles(worldX, worldY, color, count = 10, speed = 120) {
-    for (let i = 0; i < count; i++) {
-        const angle = Math.random() * Math.PI * 2;
-        const spd = (0.4 + Math.random() * 0.8) * speed;
-        particles.push({
-            x: worldX,
-            y: worldY,
-            vx: Math.cos(angle) * spd,
-            vy: Math.sin(angle) * spd,
-            life: 0.35 + Math.random() * 0.25,
-            maxLife: 0.5,
-            color: color,
-            size: 2 + Math.random() * 3
-        });
-    }
-}
-
-// Generování jednoho řádku (pásu)
-function generateLane(row) {
-    // Prvních 5 řádků je vždy bezpečných bez překážek
-    if (row < 5) {
-        return {
-            row,
-            type: 'safe',
-            obstacles: [],
-            entities: [],
-            coin: null
+        /**
+         * =========================================================
+         * GAME CONFIGURATION & WEAPON DEFINITIONS
+         * =========================================================
+         */
+        const WEAPONS = {
+            ak47: {
+                id: 'ak47',
+                name: 'AK-47',
+                damage: 34,
+                headshotMult: 3.5,
+                fireRate: 105, // ms between shots
+                magSize: 30,
+                reserveMax: 90,
+                reloadTime: 1800,
+                spread: 0.018,
+                auto: true,
+                color: 0x5c3a21,
+                barrelColor: 0x222222
+            },
+            awp: {
+                id: 'awp',
+                name: 'AWP SNIPER',
+                damage: 115,
+                headshotMult: 2.5,
+                fireRate: 1150,
+                magSize: 10,
+                reserveMax: 30,
+                reloadTime: 2400,
+                spread: 0.001,
+                auto: false,
+                color: 0x2e4a33,
+                barrelColor: 0x111111
+            },
+            usps: {
+                id: 'usps',
+                name: 'USP-S',
+                damage: 24,
+                headshotMult: 3.0,
+                fireRate: 180,
+                magSize: 12,
+                reserveMax: 36,
+                reloadTime: 1400,
+                spread: 0.012,
+                auto: false,
+                color: 0x222222,
+                barrelColor: 0x111111
+            }
         };
-    }
 
-    const diff = getDifficultyMultiplier();
-    const prevLane = lanes.get(row - 1);
-    let type = 'safe';
+        // Player & Match State
+        const state = {
+            isPlaying: false,
+            isBuyMenuOpen: false,
+            hp: 100,
+            armor: 100,
+            money: 1600,
+            ctScore: 0,
+            tScore: 0,
+            round: 1,
+            roundTime: 105,
+            roundEnded: false,
+            currentWeapon: 'ak47',
+            ownedWeapons: { ak47: true, awp: true, usps: true },
+            ammo: {
+                ak47: { mag: 30, reserve: 90 },
+                awp: { mag: 10, reserve: 30 },
+                usps: { mag: 12, reserve: 36 }
+            },
+            isReloading: false,
+            isScoped: false,
+            lastShotTime: 0,
+            recoilOffset: 0
+        };
 
-    const rand = Math.random();
-    const laserChance = Math.min(0.22, 0.1 + highestRow * 0.0012);
+        /**
+         * =========================================================
+         * THREE.JS SCENE SETUP
+         * =========================================================
+         */
+        const canvas = document.getElementById('game-canvas');
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0xd2b48c); // Warm Dust2 Desert Sky
+        scene.fog = new THREE.FogExp2(0xd2b48c, 0.012);
 
-    if (prevLane && prevLane.type === 'road' && Math.random() < 0.45) {
-        type = 'road';
-    } else if (prevLane && prevLane.type === 'river' && Math.random() < 0.45) {
-        type = 'river';
-    } else {
-        if (rand < 0.28) type = 'safe';
-        else if (rand < 0.60) type = 'road';
-        else if (rand < 0.85) type = 'river';
-        else type = 'laser';
-        if (Math.random() < laserChance && prevLane && prevLane.type !== 'laser') {
-            type = 'laser';
-        }
-    }
+        const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 200);
+        camera.rotation.order = 'YXZ';
 
-    const lane = {
-        row,
-        type,
-        obstacles: [],
-        entities: [],
-        coin: null,
-        dir: Math.random() < 0.5 ? 1 : -1,
-        speed: 0,
-        laserTimer: Math.random() * 4,
-        laserState: 'off', // off, warn, on
-        warnedThisCycle: false
-    };
+        const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
-    if (type === 'safe') {
-        // Generování sloupů (vždy necháme alespoň 2 volná místa)
-        const obstacleCount = 1 + Math.floor(Math.random() * 3);
-        const freeCols = new Set();
-        for (let c = 0; c < COLS; c++) freeCols.add(c);
+        // Lighting
+        const hemiLight = new THREE.HemisphereLight(0xfff5e6, 0x8d7253, 0.85);
+        scene.add(hemiLight);
 
-        const guaranteedCol = Math.floor(Math.random() * COLS);
-        freeCols.delete(guaranteedCol);
+        const sunLight = new THREE.DirectionalLight(0xfff0cc, 0.9);
+        sunLight.position.set(45, 70, 35);
+        sunLight.castShadow = true;
+        sunLight.shadow.mapSize.width = 2048;
+        sunLight.shadow.mapSize.height = 2048;
+        sunLight.shadow.camera.near = 10;
+        sunLight.shadow.camera.far = 180;
+        sunLight.shadow.camera.left = -55;
+        sunLight.shadow.camera.right = 55;
+        sunLight.shadow.camera.top = 55;
+        sunLight.shadow.camera.bottom = -55;
+        scene.add(sunLight);
 
-        const colArray = Array.from(freeCols);
-        for (let i = 0; i < obstacleCount && colArray.length > 2; i++) {
-            const idx = Math.floor(Math.random() * colArray.length);
-            const col = colArray.splice(idx, 1)[0];
-            lane.obstacles.push(col);
-        }
+        /**
+         * =========================================================
+         * MAP BUILDER (Dust2-inspired Tactical Arena)
+         * =========================================================
+         */
+        const obstacles = []; // Bounding boxes for collision detection
 
-        // Náhodná energetická buňka na volném místě
-        if (Math.random() < 0.28 && colArray.length > 0) {
-            const coinCol = colArray[Math.floor(Math.random() * colArray.length)];
-            lane.coin = { col: coinCol, collected: false };
-        }
-    } else if (type === 'road') {
-        lane.speed = (85 + Math.random() * 85) * diff;
-        const colors = ['#ff007f', '#ff6b00', '#00b4d8'];
-        const carColor = colors[Math.floor(Math.random() * colors.length)];
-        const carCount = 2 + Math.floor(Math.random() * 2);
-        const carWidth = (1.3 + Math.random() * 0.9) * TILE_SIZE;
-        const spacing = (CANVAS_WIDTH + 120) / carCount;
-        const offset = Math.random() * spacing;
+        function createTextureMaterial(baseColor, accentColor, isCrate = false) {
+            const c = document.createElement('canvas');
+            c.width = 128;
+            c.height = 128;
+            const ctx = c.getContext('2d');
+            ctx.fillStyle = baseColor;
+            ctx.fillRect(0, 0, 128, 128);
 
-        for (let i = 0; i < carCount; i++) {
-            lane.entities.push({
-                x: (i * spacing + offset) % (CANVAS_WIDTH + 120) - 60,
-                width: carWidth,
-                height: TILE_SIZE * 0.72,
-                color: carColor
-            });
-        }
-    } else if (type === 'river') {
-        lane.speed = (60 + Math.random() * 55) * diff;
-        const platCount = 2 + (Math.random() < 0.5 ? 1 : 0);
-        const platWidth = (2.1 + Math.random() * 0.8) * TILE_SIZE;
-        const spacing = (CANVAS_WIDTH + 140) / platCount;
-        const offset = Math.random() * spacing;
-
-        for (let i = 0; i < platCount; i++) {
-            lane.entities.push({
-                x: (i * spacing + offset) % (CANVAS_WIDTH + 140) - 70,
-                width: platWidth,
-                height: TILE_SIZE * 0.82
-            });
-        }
-
-        // Náhodná mince připevněná k první plošině
-        if (Math.random() < 0.25 && lane.entities.length > 0) {
-            lane.coin = { entityIndex: 0, offsetX: lane.entities[0].width / 2, collected: false };
-        }
-    } else if (type === 'laser') {
-        // Laserový pás má cyklus: off (2.0s) -> warn (0.8s) -> on (1.2s)
-        lane.laserTimer = Math.random() * 3.5;
-    }
-
-    return lane;
-}
-
-function ensureLanes() {
-    const topVisibleRow = Math.ceil((cameraY + CANVAS_HEIGHT) / TILE_SIZE) + 5;
-    while (maxGeneratedRow < topVisibleRow) {
-        maxGeneratedRow++;
-        lanes.set(maxGeneratedRow, generateLane(maxGeneratedRow));
-    }
-
-    const bottomCleanupRow = Math.floor(cameraY / TILE_SIZE) - 5;
-    for (const rowKey of lanes.keys()) {
-        if (rowKey < bottomCleanupRow) {
-            lanes.delete(rowKey);
-        }
-    }
-}
-
-// Reset / Start hry
-function resetGame() {
-    lanes.clear();
-    particles = [];
-    inputQueue = [];
-    maxGeneratedRow = -1;
-    bonusScore = 0;
-    highestRow = 0;
-    cameraY = -TILE_SIZE * 1.5;
-    hasMoved = false;
-
-    player.col = Math.floor(COLS / 2);
-    player.row = 0;
-    player.x = player.col * TILE_SIZE;
-    player.y = player.row * TILE_SIZE;
-    player.facing = 'up';
-    player.isJumping = false;
-    player.scale = 1;
-
-    ensureLanes();
-    updateScoreUI();
-    gameState = 'PLAYING';
-    startScreen.classList.add('hidden');
-    gameoverScreen.classList.add('hidden');
-}
-
-function triggerGameOver(reason) {
-    if (gameState === 'GAMEOVER') return;
-    gameState = 'GAMEOVER';
-    AudioEngine.playGameOver();
-
-    spawnParticles(player.x + TILE_SIZE / 2, player.y + TILE_SIZE / 2, '#ff0044', 24, 180);
-
-    const totalScore = highestRow + bonusScore;
-    if (totalScore > highScore) {
-        highScore = totalScore;
-        localStorage.setItem('neon_hopper_highscore', highScore.toString());
-    }
-
-    updateScoreUI();
-    deathReasonEl.textContent = reason;
-    finalScoreEl.textContent = totalScore;
-    finalHighscoreEl.textContent = highScore;
-    gameoverScreen.classList.remove('hidden');
-}
-
-function updateScoreUI() {
-    const total = highestRow + bonusScore;
-    scoreDisplay.textContent = total;
-    highscoreDisplay.textContent = Math.max(highScore, total);
-}
-
-// Zpracování pokusu o skok
-function attemptJump(dir) {
-    if (gameState !== 'PLAYING') return;
-    if (player.isJumping) {
-        if (inputQueue.length < 2) inputQueue.push(dir);
-        return;
-    }
-
-    let nextCol = Math.round(player.x / TILE_SIZE);
-    let nextRow = player.row;
-
-    if (dir === 'up') nextRow++;
-    if (dir === 'down') nextRow--;
-    if (dir === 'left') nextCol--;
-    if (dir === 'right') nextCol++;
-
-    player.facing = dir;
-
-    if (nextCol < 0 || nextCol >= COLS) return;
-    if (nextRow < 0) return;
-
-    const targetLane = lanes.get(nextRow);
-    if (targetLane && targetLane.type === 'safe' && targetLane.obstacles.includes(nextCol)) {
-        return;
-    }
-
-    hasMoved = true;
-    player.isJumping = true;
-    player.jumpTimer = 0;
-    player.startX = player.x;
-    player.startY = player.y;
-    player.targetCol = nextCol;
-    player.targetRow = nextRow;
-    player.targetX = nextCol * TILE_SIZE;
-    player.targetY = nextRow * TILE_SIZE;
-
-    AudioEngine.playJump();
-    spawnParticles(player.x + TILE_SIZE / 2, player.y + TILE_SIZE / 2, '#00f5d4', 6, 80);
-}
-
-// Hlavní aktualizační smyčka (Update)
-function update(dt) {
-    globalTime += dt;
-
-    for (let i = particles.length - 1; i >= 0; i--) {
-        const p = particles[i];
-        p.x += p.vx * dt;
-        p.y += p.vy * dt;
-        p.life -= dt;
-        if (p.life <= 0) particles.splice(i, 1);
-    }
-
-    if (gameState !== 'PLAYING') return;
-
-    // 1. Kamera (lerp nahoru + samovolný posun po prvním kroku)
-    const desiredCameraY = player.y - TILE_SIZE * 3;
-    if (desiredCameraY > cameraY) {
-        cameraY += (desiredCameraY - cameraY) * Math.min(1, dt * 6);
-    }
-    if (hasMoved) {
-        const pushSpeed = 16 + Math.min(18, highestRow * 0.15);
-        cameraY += pushSpeed * dt;
-    }
-
-    ensureLanes();
-
-    // 2. Aktualizace pásů
-    for (const lane of lanes.values()) {
-        if (lane.type === 'road' || lane.type === 'river') {
-            const wrapLimit = CANVAS_WIDTH + 140;
-            for (const ent of lane.entities) {
-                ent.x += lane.dir * lane.speed * dt;
-                if (lane.dir === 1 && ent.x > CANVAS_WIDTH + 70) {
-                    ent.x -= wrapLimit;
-                } else if (lane.dir === -1 && ent.x + ent.width < -70) {
-                    ent.x += wrapLimit;
-                }
-            }
-        } else if (lane.type === 'laser') {
-            lane.laserTimer = (lane.laserTimer + dt) % 4.0;
-            if (lane.laserTimer < 2.0) {
-                lane.laserState = 'off';
-                lane.warnedThisCycle = false;
-            } else if (lane.laserTimer < 2.8) {
-                lane.laserState = 'warn';
-                if (!lane.warnedThisCycle && Math.abs(lane.row - player.row) <= 4) {
-                    AudioEngine.playLaserWarn();
-                    lane.warnedThisCycle = true;
-                }
+            if (isCrate) {
+                // Wooden crate stripes
+                ctx.strokeStyle = accentColor;
+                ctx.lineWidth = 8;
+                ctx.strokeRect(4, 4, 120, 120);
+                ctx.beginPath();
+                ctx.moveTo(0, 0); ctx.lineTo(128, 128);
+                ctx.moveTo(128, 0); ctx.lineTo(0, 128);
+                ctx.stroke();
             } else {
-                lane.laserState = 'on';
-            }
-        }
-    }
-
-    // 3. Animace skoku hráče
-    if (player.isJumping) {
-        player.jumpTimer += dt;
-        const t = Math.min(1, player.jumpTimer / player.jumpDuration);
-        player.x = player.startX + (player.targetX - player.startX) * t;
-        player.y = player.startY + (player.targetY - player.startY) * t;
-        player.scale = 1 + Math.sin(t * Math.PI) * 0.25;
-
-        if (t >= 1) {
-            player.isJumping = false;
-            player.scale = 1;
-            player.row = player.targetRow;
-            player.col = player.targetCol;
-            player.y = player.targetY;
-
-            if (player.row > highestRow) {
-                highestRow = player.row;
-                updateScoreUI();
-            }
-
-            if (inputQueue.length > 0) {
-                attemptJump(inputQueue.shift());
-            }
-        }
-    }
-
-    // 4. Detekce kolizí
-    const currentLane = lanes.get(player.row);
-    const pCenterX = player.x + TILE_SIZE / 2;
-    const pMargin = TILE_SIZE * 0.2;
-    const pLeft = player.x + pMargin;
-    const pRight = player.x + TILE_SIZE - pMargin;
-
-    if (currentLane) {
-        if (currentLane.type === 'safe' && currentLane.coin && !currentLane.coin.collected) {
-            const coinX = currentLane.coin.col * TILE_SIZE + TILE_SIZE / 2;
-            if (Math.abs(pCenterX - coinX) < TILE_SIZE * 0.45 && !player.isJumping) {
-                currentLane.coin.collected = true;
-                bonusScore += 5;
-                updateScoreUI();
-                AudioEngine.playCoin();
-                spawnParticles(coinX, player.y + TILE_SIZE / 2, '#ffe600', 14, 130);
-            }
-        }
-
-        if (currentLane.type === 'road') {
-            for (const car of currentLane.entities) {
-                if (pRight > car.x + 6 && pLeft < car.x + car.width - 6) {
-                    triggerGameOver('Srazilo tě neonové vznášedlo!');
-                    return;
+                // Sandstone grain & subtle bricks
+                ctx.fillStyle = accentColor;
+                for (let i = 0; i < 400; i++) {
+                    ctx.globalAlpha = Math.random() * 0.12;
+                    ctx.fillRect(Math.random() * 128, Math.random() * 128, 3, 3);
+                }
+                ctx.globalAlpha = 0.18;
+                ctx.strokeStyle = '#5c4632';
+                ctx.lineWidth = 2;
+                for (let y = 0; y < 128; y += 32) {
+                    ctx.beginPath();
+                    ctx.moveTo(0, y); ctx.lineTo(128, y);
+                    ctx.stroke();
                 }
             }
+            const tex = new THREE.CanvasTexture(c);
+            tex.wrapS = THREE.RepeatWrapping;
+            tex.wrapT = THREE.RepeatWrapping;
+            return new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9 });
         }
 
-        if (currentLane.type === 'river' && !player.isJumping) {
-            let onPlatform = false;
-            for (let i = 0; i < currentLane.entities.length; i++) {
-                const plat = currentLane.entities[i];
-                if (pCenterX >= plat.x - 4 && pCenterX <= plat.x + plat.width + 4) {
-                    onPlatform = true;
-                    player.x += currentLane.dir * currentLane.speed * dt;
+        const sandFloorMat = createTextureMaterial('#c9a679', '#a68255');
+        sandFloorMat.map.repeat.set(16, 16);
 
-                    if (currentLane.coin && !currentLane.coin.collected && currentLane.coin.entityIndex === i) {
-                        const coinX = plat.x + currentLane.coin.offsetX;
-                        if (Math.abs(pCenterX - coinX) < TILE_SIZE * 0.5) {
-                            currentLane.coin.collected = true;
-                            bonusScore += 5;
-                            updateScoreUI();
-                            AudioEngine.playCoin();
-                            spawnParticles(coinX, player.y + TILE_SIZE / 2, '#ffe600', 14, 130);
+        const wallMat = createTextureMaterial('#d6b992', '#b39164');
+        wallMat.map.repeat.set(2, 1);
+
+        const crateMat = createTextureMaterial('#8a6239', '#4a321a', true);
+
+        // Ground
+        const floor = new THREE.Mesh(new THREE.PlaneGeometry(110, 110), sandFloorMat);
+        floor.rotation.x = -Math.PI / 2;
+        floor.receiveShadow = true;
+        scene.add(floor);
+
+        // Helper to build walls & crates with collision registration
+        function addBox(x, y, z, w, h, d, mat = wallMat) {
+            const geo = new THREE.BoxGeometry(w, h, d);
+            const mesh = new THREE.Mesh(geo, mat);
+            mesh.position.set(x, y + h / 2, z);
+            mesh.castShadow = true;
+            mesh.receiveShadow = true;
+            scene.add(mesh);
+
+            const box = new THREE.Box3().setFromObject(mesh);
+            obstacles.push({ mesh, box });
+            return mesh;
+        }
+
+        // Outer Arena Perimeter Walls
+        addBox(0, 0, -45, 92, 8, 2);
+        addBox(0, 0, 45, 92, 8, 2);
+        addBox(-45, 0, 0, 2, 8, 92);
+        addBox(45, 0, 0, 2, 8, 92);
+
+        // Central Dust2 Mid / A-Site Structures
+        addBox(0, 0, 0, 10, 4.5, 10, wallMat); // Center Pillar
+        addBox(-18, 0, -14, 14, 4.5, 2.5, wallMat); // B Tunnel Wall
+        addBox(18, 0, 14, 14, 4.5, 2.5, wallMat); // Long A Corner
+        addBox(-20, 0, 16, 2.5, 4.5, 14, wallMat);
+        addBox(20, 0, -16, 2.5, 4.5, 14, wallMat);
+
+        // Tactical Wooden Crates for Cover
+        addBox(-9, 0, 10, 2.8, 2.6, 2.8, crateMat);
+        addBox(10, 0, -10, 2.8, 2.6, 2.8, crateMat);
+        addBox(0, 0, -24, 3.2, 2.4, 3.2, crateMat);
+        addBox(0, 0, 24, 3.2, 2.4, 3.2, crateMat);
+        addBox(28, 0, 0, 3, 2.8, 3, crateMat);
+        addBox(-28, 0, 0, 3, 2.8, 3, crateMat);
+        addBox(-9, 0, 12.8, 2.2, 2.0, 2.2, crateMat);
+
+        // Decorative A-Site Bomb Marker on Ground
+        const siteGeo = new THREE.RingGeometry(3.5, 4.2, 32);
+        const siteMat = new THREE.MeshBasicMaterial({ color: 0xcc2222, side: THREE.DoubleSide, transparent: true, opacity: 0.7 });
+        const siteRing = new THREE.Mesh(siteGeo, siteMat);
+        siteRing.rotation.x = -Math.PI / 2;
+        siteRing.position.set(14, 0.05, -14);
+        scene.add(siteRing);
+
+        /**
+         * =========================================================
+         * FIRST-PERSON VIEWMODEL (3D Weapon attached to Camera)
+         * =========================================================
+         */
+        const weaponGroup = new THREE.Group();
+        camera.add(weaponGroup);
+        scene.add(camera);
+
+        let muzzleFlashMesh = null;
+
+        function buildWeaponModel(type) {
+            while (weaponGroup.children.length > 0) {
+                weaponGroup.remove(weaponGroup.children[0]);
+            }
+            const cfg = WEAPONS[type];
+            const bodyMat = new THREE.MeshStandardMaterial({ color: cfg.color, roughness: 0.6 });
+            const metalMat = new THREE.MeshStandardMaterial({ color: cfg.barrelColor, metalness: 0.7, roughness: 0.3 });
+
+            // Receiver
+            const body = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.1, 0.45), bodyMat);
+            body.position.set(0.28, -0.24, -0.45);
+            weaponGroup.add(body);
+
+            // Barrel
+            const barrelLen = type === 'awp' ? 0.65 : (type === 'ak47' ? 0.45 : 0.25);
+            const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.018, barrelLen, 8), metalMat);
+            barrel.rotation.x = Math.PI / 2;
+            barrel.position.set(0.28, -0.22, -0.45 - barrelLen / 2 - 0.1);
+            weaponGroup.add(barrel);
+
+            // Magazine
+            if (type !== 'awp') {
+                const mag = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.16, 0.08), metalMat);
+                mag.position.set(0.28, -0.34, -0.5);
+                mag.rotation.x = 0.25;
+                weaponGroup.add(mag);
+            }
+
+            // AWP Scope Cylinder
+            if (type === 'awp') {
+                const scope = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.25, 10), metalMat);
+                scope.rotation.x = Math.PI / 2;
+                scope.position.set(0.28, -0.15, -0.42);
+                weaponGroup.add(scope);
+            }
+
+            // Muzzle Flash
+            const flashGeo = new THREE.SphereGeometry(0.09, 6, 6);
+            const flashMat = new THREE.MeshBasicMaterial({ color: 0xffcc44, transparent: true, opacity: 0 });
+            muzzleFlashMesh = new THREE.Mesh(flashGeo, flashMat);
+            muzzleFlashMesh.position.set(0.28, -0.22, -0.55 - barrelLen);
+            weaponGroup.add(muzzleFlashMesh);
+        }
+
+        buildWeaponModel('ak47');
+
+        /**
+         * =========================================================
+         * ENEMY AI BOTS (Terrorists)
+         * =========================================================
+         */
+        let bots = [];
+        const botSpawnPoints = [
+            new THREE.Vector3(0, 0, -34),
+            new THREE.Vector3(-25, 0, -30),
+            new THREE.Vector3(25, 0, -30),
+            new THREE.Vector3(-34, 0, -5),
+            new THREE.Vector3(34, 0, -10)
+        ];
+
+        const botNames = ['PHOENIX', 'VIPER', 'REX', 'GHOST', 'STORM'];
+
+        function createBot(spawnPos, name) {
+            const group = new THREE.Group();
+
+            // Torso (Terrorist jacket)
+            const torsoMat = new THREE.MeshStandardMaterial({ color: 0x3b352a, roughness: 0.8 });
+            const torso = new THREE.Mesh(new THREE.BoxGeometry(0.85, 1.15, 0.5), torsoMat);
+            torso.position.y = 1.35;
+            torso.castShadow = true;
+            torso.userData = { isBot: true, isHead: false };
+            group.add(torso);
+
+            // Legs
+            const legMat = new THREE.MeshStandardMaterial({ color: 0x222629, roughness: 0.9 });
+            const legs = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.8, 0.42), legMat);
+            legs.position.y = 0.4;
+            legs.castShadow = true;
+            legs.userData = { isBot: true, isHead: false };
+            group.add(legs);
+
+            // Head (with distinct red headband/balaclava tint for visibility)
+            const headMat = new THREE.MeshStandardMaterial({ color: 0xc29370, roughness: 0.6 });
+            const head = new THREE.Mesh(new THREE.SphereGeometry(0.32, 10, 10), headMat);
+            head.position.y = 2.18;
+            head.castShadow = true;
+            head.userData = { isBot: true, isHead: true };
+            group.add(head);
+
+            // Gun visual
+            const gun = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.14, 0.85), new THREE.MeshStandardMaterial({ color: 0x111111 }));
+            gun.position.set(0.5, 1.45, 0.35);
+            group.add(gun);
+
+            group.position.copy(spawnPos);
+            scene.add(group);
+
+            const botObj = {
+                name,
+                group,
+                hp: 100,
+                alive: true,
+                speed: 4.5,
+                lastShot: 0,
+                patrolTarget: getRandomPatrolPoint(),
+                hitFlash: 0
+            };
+
+            torso.userData.botRef = botObj;
+            legs.userData.botRef = botObj;
+            head.userData.botRef = botObj;
+
+            return botObj;
+        }
+
+        function getRandomPatrolPoint() {
+            return new THREE.Vector3(
+                (Math.random() - 0.5) * 65,
+                0,
+                (Math.random() - 0.5) * 65
+            );
+        }
+
+        function spawnBots() {
+            bots.forEach(b => scene.remove(b.group));
+            bots = [];
+            botSpawnPoints.forEach((pos, idx) => {
+                bots.push(createBot(pos.clone(), botNames[idx % botNames.length]));
+            });
+        }
+
+        /**
+         * =========================================================
+         * PLAYER PHYSICS, MOVEMENT & CONTROLS
+         * =========================================================
+         */
+        const player = {
+            pos: new THREE.Vector3(0, 1.75, 34),
+            vel: new THREE.Vector3(),
+            onGround: true,
+            radius: 0.65,
+            speed: 9.5,
+            jumpForce: 9.2
+        };
+
+        const keys = {};
+        let isMouseDown = false;
+
+        document.addEventListener('keydown', e => {
+            keys[e.code] = true;
+            if (!state.isPlaying) return;
+
+            if (e.code === 'Digit1' && state.ownedWeapons.ak47) switchWeapon('ak47');
+            if (e.code === 'Digit2' && state.ownedWeapons.awp) switchWeapon('awp');
+            if (e.code === 'Digit3') switchWeapon('usps');
+            if (e.code === 'KeyR') reloadWeapon();
+            if (e.code === 'KeyB') toggleBuyMenu();
+            if (e.code === 'Escape' && state.isBuyMenuOpen) closeBuyMenu();
+        });
+
+        document.addEventListener('keyup', e => {
+            keys[e.code] = false;
+        });
+
+        // Pointer Lock Mouse Look
+        document.addEventListener('mousemove', e => {
+            if (document.pointerLockElement !== canvas || !state.isPlaying || state.isBuyMenuOpen) return;
+            const sens = state.isScoped ? 0.0007 : 0.0022;
+            camera.rotation.y -= e.movementX * sens;
+            camera.rotation.x -= e.movementY * sens;
+            camera.rotation.x = Math.max(-Math.PI / 2 + 0.05, Math.min(Math.PI / 2 - 0.05, camera.rotation.x));
+        });
+
+        canvas.addEventListener('mousedown', e => {
+            if (!state.isPlaying || state.isBuyMenuOpen) return;
+            audio.init();
+            if (document.pointerLockElement !== canvas) {
+                canvas.requestPointerLock();
+                return;
+            }
+            if (e.button === 0) {
+                isMouseDown = true;
+                tryShoot();
+            } else if (e.button === 2 && state.currentWeapon === 'awp') {
+                toggleScope();
+            }
+        });
+
+        document.addEventListener('mouseup', e => {
+            if (e.button === 0) isMouseDown = false;
+        });
+
+        canvas.addEventListener('contextmenu', e => e.preventDefault());
+
+        /**
+         * =========================================================
+         * WEAPON MECHANICS (Shooting, Recoil, Reload, Scope)
+         * =========================================================
+         */
+        function switchWeapon(wId) {
+            if (state.currentWeapon === wId) return;
+            state.currentWeapon = wId;
+            state.isReloading = false;
+            if (state.isScoped) toggleScope(false);
+            buildWeaponModel(wId);
+            updateHUD();
+        }
+
+        function toggleScope(forceState) {
+            state.isScoped = typeof forceState === 'boolean' ? forceState : !state.isScoped;
+            camera.fov = state.isScoped ? 22 : 75;
+            camera.updateProjectionMatrix();
+            document.getElementById('sniper-scope').style.display = state.isScoped ? 'block' : 'none';
+            document.getElementById('crosshair').style.opacity = state.isScoped ? '0' : '1';
+            weaponGroup.visible = !state.isScoped;
+        }
+
+        function reloadWeapon() {
+            const wId = state.currentWeapon;
+            const cfg = WEAPONS[wId];
+            const ammoObj = state.ammo[wId];
+            if (state.isReloading || ammoObj.mag === cfg.magSize || ammoObj.reserve <= 0) return;
+
+            state.isReloading = true;
+            audio.playReload();
+            weaponGroup.rotation.x = -0.35;
+            document.getElementById('hud-reload-hint').innerText = 'PŘEBÍJÍM...';
+
+            setTimeout(() => {
+                if (!state.isReloading) return;
+                const needed = cfg.magSize - ammoObj.mag;
+                const taken = Math.min(needed, ammoObj.reserve);
+                ammoObj.mag += taken;
+                ammoObj.reserve -= taken;
+                state.isReloading = false;
+                weaponGroup.rotation.x = 0;
+                document.getElementById('hud-reload-hint').innerText = '[R] Přebít • [B] Obchod';
+                updateHUD();
+            }, cfg.reloadTime);
+        }
+
+        const raycaster = new THREE.Raycaster();
+
+        function tryShoot() {
+            if (state.isReloading || state.roundEnded) return;
+            const now = performance.now();
+            const wId = state.currentWeapon;
+            const cfg = WEAPONS[wId];
+            const ammoObj = state.ammo[wId];
+
+            if (now - state.lastShotTime < cfg.fireRate) return;
+            if (ammoObj.mag <= 0) {
+                reloadWeapon();
+                return;
+            }
+
+            state.lastShotTime = now;
+            ammoObj.mag--;
+            audio.playShot(wId);
+
+            // Visual muzzle flash & weapon kickback
+            if (muzzleFlashMesh) {
+                muzzleFlashMesh.material.opacity = 1;
+                setTimeout(() => { if (muzzleFlashMesh) muzzleFlashMesh.material.opacity = 0; }, 45);
+            }
+            weaponGroup.position.z = 0.08;
+            state.recoilOffset = Math.min(18, state.recoilOffset + 7);
+            camera.rotation.x += (wId === 'awp' ? 0.025 : 0.008);
+
+            // Raycast Hit Detection with spread
+            const spread = state.isScoped ? 0 : cfg.spread;
+            const ndc = new THREE.Vector2(
+                (Math.random() - 0.5) * spread,
+                (Math.random() - 0.5) * spread
+            );
+            raycaster.setFromCamera(ndc, camera);
+
+            // Collect bot hitboxes + world obstacles
+            const targets = [];
+            bots.forEach(b => {
+                if (b.alive) {
+                    b.group.children.forEach(child => {
+                        if (child.userData.isBot) targets.push(child);
+                    });
+                }
+            });
+            const worldMeshes = obstacles.map(o => o.mesh);
+            const allTargets = [...targets, ...worldMeshes];
+
+            const hits = raycaster.intersectObjects(allTargets, false);
+            if (hits.length > 0) {
+                const hit = hits[0];
+                if (hit.object.userData && hit.object.userData.isBot) {
+                    const bot = hit.object.userData.botRef;
+                    const isHead = hit.object.userData.isHead;
+                    const dmg = Math.round(cfg.damage * (isHead ? cfg.headshotMult : 1));
+                    damageBot(bot, dmg, isHead, cfg.name);
+                } else {
+                    // Bullet impact spark on wall/crate
+                    spawnImpactSpark(hit.point);
+                }
+            }
+
+            if (wId === 'awp' && state.isScoped) {
+                setTimeout(() => toggleScope(false), 180);
+            }
+
+            updateHUD();
+        }
+
+        function spawnImpactSpark(point) {
+            const spark = new THREE.Mesh(
+                new THREE.SphereGeometry(0.08, 4, 4),
+                new THREE.MeshBasicMaterial({ color: 0xffe066 })
+            );
+            spark.position.copy(point);
+            scene.add(spark);
+            setTimeout(() => scene.remove(spark), 120);
+        }
+
+        function damageBot(bot, dmg, isHead, weaponName) {
+            if (!bot.alive) return;
+            bot.hp -= dmg;
+            audio.playHitmarker(isHead);
+
+            // Show Hitmarker
+            const hm = document.getElementById('hitmarker');
+            hm.style.opacity = '1';
+            setTimeout(() => hm.style.opacity = '0', 110);
+
+            // Flash bot red briefly
+            bot.group.children[0].material.emissive.setHex(0xaa0000);
+            setTimeout(() => {
+                if (bot.alive) bot.group.children[0].material.emissive.setHex(0x000000);
+            }, 90);
+
+            if (bot.hp <= 0) {
+                bot.alive = false;
+                bot.group.rotation.x = -Math.PI / 2;
+                bot.group.position.y = 0.25;
+                state.money = Math.min(16000, state.money + (isHead ? 450 : 300));
+                addKillFeed('TY', weaponName, bot.name, isHead);
+                checkRoundEnd();
+            }
+        }
+
+        function addKillFeed(killer, weapon, victim, isHead) {
+            const feed = document.getElementById('kill-feed');
+            const entry = document.createElement('div');
+            entry.className = 'kill-entry cs-hud-box px-3 py-1 text-xs font-bold flex items-center space-x-1.5 shadow';
+            entry.innerHTML = `
+                <span class="${killer === 'TY' ? 'text-sky-400' : 'text-orange-400'}">${killer}</span>
+                <span class="text-gray-300">[${weapon}]</span>
+                ${isHead ? '<span class="text-red-400">◎</span>' : ''}
+                <span class="${victim === 'TY' ? 'text-sky-400' : 'text-orange-400'}">${victim}</span>
+            `;
+            feed.appendChild(entry);
+            setTimeout(() => entry.remove(), 4500);
+        }
+
+        /**
+         * =========================================================
+         * COLLISION & PLAYER UPDATE
+         * =========================================================
+         */
+        function checkObstacleCollision(pos, radius) {
+            for (const o of obstacles) {
+                const b = o.box;
+                const closestX = Math.max(b.min.x, Math.min(pos.x, b.max.x));
+                const closestZ = Math.max(b.min.z, Math.min(pos.z, b.max.z));
+                const dx = pos.x - closestX;
+                const dz = pos.z - closestZ;
+                if (dx * dx + dz * dz < radius * radius) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        function updatePlayer(dt) {
+            if (!state.isPlaying || state.isBuyMenuOpen || state.roundEnded) return;
+
+            // Movement direction from camera yaw
+            const forward = new THREE.Vector3(0, 0, -1).applyAxisAngle(new THREE.Vector3(0, 1, 0), camera.rotation.y);
+            const right = new THREE.Vector3(1, 0, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), camera.rotation.y);
+
+            const moveDir = new THREE.Vector3();
+            if (keys['KeyW']) moveDir.add(forward);
+            if (keys['KeyS']) moveDir.sub(forward);
+            if (keys['KeyD']) moveDir.add(right);
+            if (keys['KeyA']) moveDir.sub(right);
+            if (moveDir.lengthSq() > 0) moveDir.normalize();
+
+            const speed = (keys['ShiftLeft'] ? 4.8 : (state.isScoped ? 5.0 : player.speed));
+            const nextPosX = player.pos.clone();
+            nextPosX.x += moveDir.x * speed * dt;
+            if (!checkObstacleCollision(nextPosX, player.radius)) {
+                player.pos.x = nextPosX.x;
+            }
+            const nextPosZ = player.pos.clone();
+            nextPosZ.z += moveDir.z * speed * dt;
+            if (!checkObstacleCollision(nextPosZ, player.radius)) {
+                player.pos.z = nextPosZ.z;
+            }
+
+            // Gravity & Jumping
+            if (keys['Space'] && player.onGround) {
+                player.vel.y = player.jumpForce;
+                player.onGround = false;
+            }
+            player.vel.y -= 24 * dt;
+            player.pos.y += player.vel.y * dt;
+            if (player.pos.y <= 1.75) {
+                player.pos.y = 1.75;
+                player.vel.y = 0;
+                player.onGround = true;
+            }
+
+            camera.position.copy(player.pos);
+
+            // Auto-fire if holding mouse button
+            if (isMouseDown && WEAPONS[state.currentWeapon].auto && document.pointerLockElement === canvas) {
+                tryShoot();
+            }
+
+            // Smooth weapon recovery & dynamic crosshair
+            weaponGroup.position.z *= 0.82;
+            state.recoilOffset *= 0.85;
+            const gap = 5 + state.recoilOffset + (moveDir.lengthSq() > 0 ? 4 : 0);
+            document.getElementById('ch-top').style.bottom = `${gap}px`;
+            document.getElementById('ch-bottom').style.top = `${gap}px`;
+            document.getElementById('ch-left').style.right = `${gap}px`;
+            document.getElementById('ch-right').style.left = `${gap}px`;
+        }
+
+        /**
+         * =========================================================
+         * BOT AI UPDATE (Patrol, Line-of-Sight, Shooting)
+         * =========================================================
+         */
+        function updateBots(dt) {
+            if (!state.isPlaying || state.roundEnded) return;
+            const now = performance.now();
+
+            bots.forEach(bot => {
+                if (!bot.alive) return;
+
+                const distToPlayer = bot.group.position.distanceTo(player.pos);
+                const dirToPlayer = new THREE.Vector3().subVectors(player.pos, bot.group.position);
+                dirToPlayer.y = 0;
+                dirToPlayer.normalize();
+
+                // Face player when close or patrol
+                if (distToPlayer < 28) {
+                    const angle = Math.atan2(dirToPlayer.x, dirToPlayer.z);
+                    bot.group.rotation.y = angle;
+
+                    // Strafe slightly toward player if far
+                    if (distToPlayer > 11) {
+                        const moveStep = dirToPlayer.clone().multiplyScalar(bot.speed * dt);
+                        const nextP = bot.group.position.clone().add(moveStep);
+                        if (!checkObstacleCollision(nextP, 0.7)) {
+                            bot.group.position.copy(nextP);
                         }
                     }
-                    break;
+
+                    // Shoot player periodically if within range
+                    if (now - bot.lastShot > 950 + Math.random() * 650) {
+                        bot.lastShot = now;
+                        const accuracy = Math.max(0.2, 1 - distToPlayer / 38);
+                        if (Math.random() < accuracy * 0.65) {
+                            damagePlayer(10 + Math.floor(Math.random() * 8), bot.name);
+                        }
+                    }
+                } else {
+                    // Patrol randomly
+                    const toTarget = new THREE.Vector3().subVectors(bot.patrolTarget, bot.group.position);
+                    toTarget.y = 0;
+                    if (toTarget.length() < 2) {
+                        bot.patrolTarget = getRandomPatrolPoint();
+                    } else {
+                        toTarget.normalize();
+                        bot.group.rotation.y = Math.atan2(toTarget.x, toTarget.z);
+                        const nextP = bot.group.position.clone().add(toTarget.multiplyScalar(bot.speed * 0.7 * dt));
+                        if (!checkObstacleCollision(nextP, 0.7)) {
+                            bot.group.position.copy(nextP);
+                        } else {
+                            bot.patrolTarget = getRandomPatrolPoint();
+                        }
+                    }
                 }
-            }
+            });
+        }
 
-            if (!onPlatform) {
-                triggerGameOver('Spadl jsi do energetického kanálu!');
-                return;
-            }
+        function damagePlayer(rawDmg, attackerName) {
+            if (state.roundEnded || !state.isPlaying) return;
 
-            if (player.x < -TILE_SIZE * 0.6 || player.x > CANVAS_WIDTH - TILE_SIZE * 0.4) {
-                triggerGameOver('Plošina tě odnesla mimo zónu!');
-                return;
+            let dmg = rawDmg;
+            if (state.armor > 0) {
+                const absorbed = Math.min(state.armor, Math.round(rawDmg * 0.45));
+                state.armor -= absorbed;
+                dmg -= absorbed;
+            }
+            state.hp = Math.max(0, state.hp - dmg);
+
+            // Damage red flash
+            const flash = document.getElementById('damage-flash');
+            flash.style.boxShadow = 'inset 0 0 120px rgba(255, 0, 0, 0.65)';
+            setTimeout(() => flash.style.boxShadow = 'inset 0 0 120px rgba(255, 0, 0, 0)', 160);
+
+            updateHUD();
+
+            if (state.hp <= 0) {
+                addKillFeed(attackerName, 'AK-47', 'TY', false);
+                endRound('T', 'BYL JSI ELIMINOVÁN');
             }
         }
 
-        if (currentLane.type === 'laser' && currentLane.laserState === 'on' && !player.isJumping) {
-            triggerGameOver('Zasáhl tě bezpečnostní laser!');
-            return;
+        /**
+         * =========================================================
+         * ROUND SYSTEM & BUY MENU
+         * =========================================================
+         */
+        function checkRoundEnd() {
+            const aliveBots = bots.filter(b => b.alive).length;
+            if (aliveBots === 0) {
+                state.money = Math.min(16000, state.money + 2400);
+                endRound('CT', 'Všichni teroristé eliminováni');
+            }
         }
-    }
 
-    // 5. Kontrola spodní hrany obrazovky
-    if (worldYToScreenY(player.y) > CANVAS_HEIGHT + 10) {
-        triggerGameOver('Dostihla tě temnota!');
-    }
-}
+        function endRound(winner, subtitle) {
+            if (state.roundEnded) return;
+            state.roundEnded = true;
+            if (winner === 'CT') state.ctScore++;
+            else state.tScore++;
 
-// Vykreslování robota
-function drawRobot(screenX, screenY) {
-    const cx = screenX + TILE_SIZE / 2;
-    const cy = screenY + TILE_SIZE / 2;
+            if (state.isScoped) toggleScope(false);
 
-    ctx.save();
-    ctx.translate(cx, cy);
-    ctx.scale(player.scale, player.scale);
+            const banner = document.getElementById('round-banner');
+            document.getElementById('round-banner-title').innerText = winner === 'CT' ? 'VÍTĚZSTVÍ CT' : 'VÍTĚZSTVÍ T';
+            document.getElementById('round-banner-title').className = `text-3xl sm:text-4xl font-extrabold tracking-widest uppercase ${winner === 'CT' ? 'text-sky-400' : 'text-orange-400'}`;
+            document.getElementById('round-banner-sub').innerText = subtitle;
+            banner.classList.remove('hidden');
 
-    ctx.shadowBlur = 14;
-    ctx.shadowColor = '#00f5d4';
+            updateHUD();
 
-    if (player.isJumping) {
-        ctx.fillStyle = 'rgba(0, 0, 0, 0.4)';
-        ctx.beginPath();
-        ctx.ellipse(0, 14, 13, 6, 0, 0, Math.PI * 2);
-        ctx.fill();
-    }
+            setTimeout(() => {
+                banner.classList.add('hidden');
+                resetRound();
+            }, 3200);
+        }
 
-    ctx.fillStyle = '#e0fbfc';
-    ctx.strokeStyle = '#00f5d4';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.roundRect(-14, -14, 28, 28, 7);
-    ctx.fill();
-    ctx.stroke();
+        function resetRound() {
+            state.round++;
+            state.roundTime = 105;
+            state.roundEnded = false;
+            state.hp = 100;
+            state.isReloading = false;
+            player.pos.set(0, 1.75, 34);
+            camera.rotation.set(0, 0, 0);
 
-    // Anténka
-    ctx.shadowBlur = 8;
-    ctx.strokeStyle = '#00f5d4';
-    ctx.lineWidth = 2.5;
-    ctx.beginPath();
-    ctx.moveTo(0, -14);
-    ctx.lineTo(0, -22 + Math.sin(globalTime * 10) * 1.5);
-    ctx.stroke();
+            // Refill ammo magazines
+            Object.keys(WEAPONS).forEach(w => {
+                state.ammo[w].mag = WEAPONS[w].magSize;
+                state.ammo[w].reserve = WEAPONS[w].reserveMax;
+            });
 
-    ctx.fillStyle = '#ff007f';
-    ctx.shadowColor = '#ff007f';
-    ctx.beginPath();
-    ctx.arc(0, -23 + Math.sin(globalTime * 10) * 1.5, 3.5, 0, Math.PI * 2);
-    ctx.fill();
+            spawnBots();
+            updateHUD();
+        }
 
-    // Displej a oči
-    ctx.shadowBlur = 0;
-    ctx.fillStyle = '#0a0a1f';
-    let eyeOffsetX = 0;
-    let eyeOffsetY = 0;
-    if (player.facing === 'left') eyeOffsetX = -4;
-    if (player.facing === 'right') eyeOffsetX = 4;
-    if (player.facing === 'up') eyeOffsetY = -4;
-    if (player.facing === 'down') eyeOffsetY = 3;
-
-    ctx.beginPath();
-    ctx.roundRect(-10 + eyeOffsetX * 0.5, -7 + eyeOffsetY * 0.5, 20, 10, 3);
-    ctx.fill();
-
-    ctx.fillStyle = '#00f5d4';
-    ctx.shadowBlur = 6;
-    ctx.shadowColor = '#00f5d4';
-    ctx.beginPath();
-    ctx.arc(-4 + eyeOffsetX * 0.8, -2 + eyeOffsetY * 0.5, 2.2, 0, Math.PI * 2);
-    ctx.arc(4 + eyeOffsetX * 0.8, -2 + eyeOffsetY * 0.5, 2.2, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.restore();
-}
-
-function drawCoin(x, y) {
-    const bob = Math.sin(globalTime * 6 + x) * 2.5;
-    ctx.save();
-    ctx.translate(x, y + bob);
-    ctx.rotate(globalTime * 3);
-    ctx.shadowBlur = 12;
-    ctx.shadowColor = '#ffe600';
-    ctx.fillStyle = '#ffe600';
-    ctx.beginPath();
-    ctx.rect(-7, -7, 14, 14);
-    ctx.fill();
-    ctx.fillStyle = '#ffffff';
-    ctx.beginPath();
-    ctx.rect(-3, -3, 6, 6);
-    ctx.fill();
-    ctx.restore();
-}
-
-// Hlavní vykreslovací funkce
-function render() {
-    ctx.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
-
-    const visibleBottomRow = Math.floor(cameraY / TILE_SIZE) - 1;
-    const visibleTopRow = Math.ceil((cameraY + CANVAS_HEIGHT) / TILE_SIZE) + 1;
-
-    for (let r = visibleBottomRow; r <= visibleTopRow; r++) {
-        const lane = lanes.get(r);
-        if (!lane) continue;
-        const sy = worldYToScreenY(r * TILE_SIZE);
-
-        if (lane.type === 'safe') {
-            ctx.fillStyle = '#0c1022';
-            ctx.fillRect(0, sy, CANVAS_WIDTH, TILE_SIZE);
-            ctx.strokeStyle = 'rgba(0, 245, 212, 0.14)';
-            ctx.lineWidth = 1;
-            ctx.strokeRect(0, sy, CANVAS_WIDTH, TILE_SIZE);
-
-            for (let c = 1; c < COLS; c++) {
-                ctx.beginPath();
-                ctx.moveTo(c * TILE_SIZE, sy);
-                ctx.lineTo(c * TILE_SIZE, sy + TILE_SIZE);
-                ctx.stroke();
+        function toggleBuyMenu() {
+            if (state.isBuyMenuOpen) closeBuyMenu();
+            else {
+                state.isBuyMenuOpen = true;
+                document.exitPointerLock();
+                document.getElementById('buy-money').innerText = state.money;
+                document.getElementById('buy-menu').classList.remove('hidden');
+                document.getElementById('buy-menu').classList.add('flex');
             }
+        }
 
-            for (const obsCol of lane.obstacles) {
-                const ox = obsCol * TILE_SIZE + 7;
-                const oy = sy + 7;
-                const size = TILE_SIZE - 14;
-                ctx.save();
-                ctx.fillStyle = '#181c36';
-                ctx.strokeStyle = '#00f5d4';
-                ctx.lineWidth = 2;
-                ctx.shadowBlur = 10;
-                ctx.shadowColor = 'rgba(0, 245, 212, 0.5)';
-                ctx.beginPath();
-                ctx.roundRect(ox, oy, size, size, 6);
-                ctx.fill();
-                ctx.stroke();
-                ctx.fillStyle = 'rgba(0, 245, 212, 0.25)';
-                ctx.beginPath();
-                ctx.roundRect(ox + 8, oy + 8, size - 16, size - 16, 3);
-                ctx.fill();
-                ctx.restore();
+        function closeBuyMenu() {
+            state.isBuyMenuOpen = false;
+            document.getElementById('buy-menu').classList.add('hidden');
+            document.getElementById('buy-menu').classList.remove('flex');
+            canvas.requestPointerLock();
+        }
+
+        window.buyItem = function(item) {
+            if (item === 'ak47' && state.money >= 2700) {
+                state.money -= 2700;
+                state.ownedWeapons.ak47 = true;
+                switchWeapon('ak47');
+            } else if (item === 'awp' && state.money >= 4750) {
+                state.money -= 4750;
+                state.ownedWeapons.awp = true;
+                switchWeapon('awp');
+            } else if (item === 'armor' && state.money >= 1000) {
+                state.money -= 1000;
+                state.armor = 100;
+            } else if (item === 'medkit' && state.money >= 600) {
+                state.money -= 600;
+                state.hp = 100;
             }
+            document.getElementById('buy-money').innerText = state.money;
+            updateHUD();
+        };
 
-            if (lane.coin && !lane.coin.collected) {
-                drawCoin(lane.coin.col * TILE_SIZE + TILE_SIZE / 2, sy + TILE_SIZE / 2);
-            }
-        } else if (lane.type === 'road') {
-            ctx.fillStyle = '#120e1e';
-            ctx.fillRect(0, sy, CANVAS_WIDTH, TILE_SIZE);
-            ctx.strokeStyle = 'rgba(255, 0, 127, 0.24)';
-            ctx.setLineDash([12, 16]);
-            ctx.beginPath();
-            ctx.moveTo(0, sy + TILE_SIZE / 2);
-            ctx.lineTo(CANVAS_WIDTH, sy + TILE_SIZE / 2);
-            ctx.stroke();
-            ctx.setLineDash([]);
+        /**
+         * =========================================================
+         * RADAR MINIMAP RENDERING
+         * =========================================================
+         */
+        const radarCanvas = document.getElementById('radar-canvas');
+        const radarCtx = radarCanvas.getContext('2d');
 
-            for (const car of lane.entities) {
-                const cy = sy + (TILE_SIZE - car.height) / 2;
-                ctx.save();
-                ctx.fillStyle = '#1c1530';
-                ctx.strokeStyle = car.color;
-                ctx.lineWidth = 2.5;
-                ctx.shadowBlur = 14;
-                ctx.shadowColor = car.color;
-                ctx.beginPath();
-                ctx.roundRect(car.x, cy, car.width, car.height, 9);
-                ctx.fill();
-                ctx.stroke();
+        function drawRadar() {
+            const w = radarCanvas.width;
+            const h = radarCanvas.height;
+            const cx = w / 2;
+            const cy = h / 2;
+            const scale = 1.25;
 
-                ctx.fillStyle = '#ffffff';
-                ctx.shadowBlur = 8;
-                const lightX = lane.dir === 1 ? car.x + car.width - 6 : car.x + 2;
-                ctx.fillRect(lightX, cy + 6, 4, 8);
-                ctx.fillRect(lightX, cy + car.height - 14, 4, 8);
-                ctx.restore();
-            }
-        } else if (lane.type === 'river') {
-            ctx.fillStyle = '#061f1f';
-            ctx.fillRect(0, sy, CANVAS_WIDTH, TILE_SIZE);
-            const waveShift = (globalTime * 40 * lane.dir) % 60;
-            ctx.strokeStyle = 'rgba(0, 245, 212, 0.2)';
-            ctx.lineWidth = 2;
-            ctx.beginPath();
-            for (let x = -60; x < CANVAS_WIDTH + 60; x += 60) {
-                ctx.moveTo(x + waveShift, sy + TILE_SIZE * 0.35);
-                ctx.lineTo(x + waveShift + 26, sy + TILE_SIZE * 0.35);
-                ctx.moveTo(x + waveShift + 15, sy + TILE_SIZE * 0.7);
-                ctx.lineTo(x + waveShift + 42, sy + TILE_SIZE * 0.7);
-            }
-            ctx.stroke();
+            radarCtx.clearRect(0, 0, w, h);
 
-            for (let i = 0; i < lane.entities.length; i++) {
-                const plat = lane.entities[i];
-                const py = sy + (TILE_SIZE - plat.height) / 2;
-                ctx.save();
-                ctx.fillStyle = '#1b2838';
-                ctx.strokeStyle = '#00f5d4';
-                ctx.lineWidth = 2;
-                ctx.shadowBlur = 8;
-                ctx.shadowColor = 'rgba(0, 245, 212, 0.4)';
-                ctx.beginPath();
-                ctx.roundRect(plat.x, py, plat.width, plat.height, 6);
-                ctx.fill();
-                ctx.stroke();
-                ctx.fillStyle = 'rgba(0, 245, 212, 0.18)';
-                ctx.fillRect(plat.x + 8, py + 8, plat.width - 16, plat.height - 16);
-                ctx.restore();
+            // Grid lines
+            radarCtx.strokeStyle = 'rgba(255,255,255,0.08)';
+            radarCtx.lineWidth = 1;
+            radarCtx.beginPath();
+            radarCtx.moveTo(cx, 0); radarCtx.lineTo(cx, h);
+            radarCtx.moveTo(0, cy); radarCtx.lineTo(w, cy);
+            radarCtx.stroke();
 
-                if (lane.coin && !lane.coin.collected && lane.coin.entityIndex === i) {
-                    drawCoin(plat.x + lane.coin.offsetX, sy + TILE_SIZE / 2);
+            // Draw Enemies (Red Dots)
+            bots.forEach(b => {
+                if (!b.alive) return;
+                const rx = cx + (b.group.position.x - player.pos.x) * scale;
+                const ry = cy + (b.group.position.z - player.pos.z) * scale;
+                radarCtx.fillStyle = '#ff4444';
+                radarCtx.beginPath();
+                radarCtx.arc(rx, ry, 3.5, 0, Math.PI * 2);
+                radarCtx.fill();
+            });
+
+            // Draw Player (Green Arrow pointing camera yaw)
+            radarCtx.save();
+            radarCtx.translate(cx, cy);
+            radarCtx.rotate(-camera.rotation.y);
+            radarCtx.fillStyle = '#00ff66';
+            radarCtx.beginPath();
+            radarCtx.moveTo(0, -6);
+            radarCtx.lineTo(4, 4);
+            radarCtx.lineTo(-4, 4);
+            radarCtx.closePath();
+            radarCtx.fill();
+            radarCtx.restore();
+        }
+
+        /**
+         * =========================================================
+         * HUD UPDATES
+         * =========================================================
+         */
+        function updateHUD() {
+            document.getElementById('hud-hp').innerText = state.hp;
+            document.getElementById('hud-armor').innerText = state.armor;
+            document.getElementById('hud-money').innerText = state.money;
+            document.getElementById('score-ct').innerText = state.ctScore;
+            document.getElementById('score-t').innerText = state.tScore;
+            document.getElementById('round-label').innerText = `KOLO ${state.round}`;
+
+            const wId = state.currentWeapon;
+            document.getElementById('hud-weapon').innerText = WEAPONS[wId].name;
+            document.getElementById('hud-ammo').innerText = state.ammo[wId].mag;
+            document.getElementById('hud-reserve').innerText = `/ ${state.ammo[wId].reserve}`;
+
+            ['ak47', 'awp', 'usps'].forEach((id, i) => {
+                const el = document.getElementById(`slot-${i + 1}`);
+                if (wId === id) {
+                    el.className = 'px-2 py-0.5 rounded bg-amber-500/90 text-black font-extrabold';
+                } else {
+                    el.className = 'px-2 py-0.5 rounded bg-black/50 text-gray-300 border border-white/10';
                 }
-            }
-        } else if (lane.type === 'laser') {
-            ctx.fillStyle = '#1a0a14';
-            ctx.fillRect(0, sy, CANVAS_WIDTH, TILE_SIZE);
-
-            ctx.fillStyle = lane.laserState === 'off' ? '#442030' : '#ff0044';
-            ctx.fillRect(0, sy + 8, 10, TILE_SIZE - 16);
-            ctx.fillRect(CANVAS_WIDTH - 10, sy + 8, 10, TILE_SIZE - 16);
-
-            if (lane.laserState === 'warn') {
-                const blink = Math.sin(globalTime * 35) > 0;
-                ctx.save();
-                ctx.strokeStyle = blink ? '#ff0044' : 'rgba(255, 0, 68, 0.4)';
-                ctx.lineWidth = 2;
-                ctx.setLineDash([8, 8]);
-                ctx.beginPath();
-                ctx.moveTo(10, sy + TILE_SIZE / 2);
-                ctx.lineTo(CANVAS_WIDTH - 10, sy + TILE_SIZE / 2);
-                ctx.stroke();
-                ctx.setLineDash([]);
-                ctx.restore();
-            } else if (lane.laserState === 'on') {
-                ctx.save();
-                ctx.shadowBlur = 18;
-                ctx.shadowColor = '#ff0044';
-                ctx.strokeStyle = '#ff0044';
-                ctx.lineWidth = 10;
-                ctx.beginPath();
-                ctx.moveTo(10, sy + TILE_SIZE / 2);
-                ctx.lineTo(CANVAS_WIDTH - 10, sy + TILE_SIZE / 2);
-                ctx.stroke();
-
-                ctx.strokeStyle = '#ffffff';
-                ctx.lineWidth = 3;
-                ctx.beginPath();
-                ctx.moveTo(10, sy + TILE_SIZE / 2);
-                ctx.lineTo(CANVAS_WIDTH - 10, sy + TILE_SIZE / 2);
-                ctx.stroke();
-                ctx.restore();
-            }
+            });
         }
-    }
 
-    if (gameState !== 'GAMEOVER') {
-        drawRobot(player.x, worldYToScreenY(player.y));
-    }
+        // Round timer countdown
+        setInterval(() => {
+            if (!state.isPlaying || state.roundEnded) return;
+            state.roundTime = Math.max(0, state.roundTime - 1);
+            const mins = Math.floor(state.roundTime / 60);
+            const secs = state.roundTime % 60;
+            document.getElementById('round-timer').innerText = `${mins}:${secs < 10 ? '0' : ''}${secs}`;
+            if (state.roundTime === 0) {
+                endRound('T', 'Čas vypršel!');
+            }
+        }, 1000);
 
-    for (const p of particles) {
-        ctx.save();
-        ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
-        ctx.fillStyle = p.color;
-        ctx.shadowBlur = 8;
-        ctx.shadowColor = p.color;
-        ctx.fillRect(p.x - p.size / 2, worldYToScreenY(p.y) - p.size / 2 + TILE_SIZE / 2, p.size, p.size);
-        ctx.restore();
-    }
-}
+        /**
+         * =========================================================
+         * MAIN GAME LOOP & INITIALIZATION
+         * =========================================================
+         */
+        let lastTime = performance.now();
 
-// Hlavní herní smyčka s delta time
-function gameLoop(timestamp) {
-    if (!lastFrameTime) lastFrameTime = timestamp;
-    const dt = Math.min(0.05, (timestamp - lastFrameTime) / 1000);
-    lastFrameTime = timestamp;
+        function animate(now) {
+            requestAnimationFrame(animate);
+            const dt = Math.min(0.05, (now - lastTime) / 1000);
+            lastTime = now;
 
-    update(dt);
-    render();
-    requestAnimationFrame(gameLoop);
-}
+            updatePlayer(dt);
+            updateBots(dt);
+            drawRadar();
+            renderer.render(scene, camera);
+        }
 
-// Ovládání klávesnicí
-window.addEventListener('keydown', (e) => {
-    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
-        e.preventDefault();
-    }
-    if (e.repeat) return;
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
 
-    if ((gameState === 'GAMEOVER' || gameState === 'START') && (e.code === 'Space' || e.code === 'Enter')) {
-        AudioEngine.init();
-        resetGame();
-        return;
-    }
+        document.getElementById('play-btn').addEventListener('click', () => {
+            audio.init();
+            document.getElementById('start-menu').classList.add('hidden');
+            document.getElementById('hud').classList.remove('hidden');
+            state.isPlaying = true;
+            spawnBots();
+            updateHUD();
+            canvas.requestPointerLock();
+        });
 
-    if (gameState === 'PLAYING') {
-        AudioEngine.init();
-        if (e.code === 'ArrowUp' || e.code === 'KeyW') attemptJump('up');
-        else if (e.code === 'ArrowDown' || e.code === 'KeyS') attemptJump('down');
-        else if (e.code === 'ArrowLeft' || e.code === 'KeyA') attemptJump('left');
-        else if (e.code === 'ArrowRight' || e.code === 'KeyD') attemptJump('right');
-    }
-});
-
-// Tlačítka UI
-startBtn.addEventListener('click', () => {
-    AudioEngine.init();
-    resetGame();
-});
-
-restartBtn.addEventListener('click', () => {
-    AudioEngine.init();
-    resetGame();
-});
-
-muteBtn.addEventListener('click', () => {
-    AudioEngine.init();
-    AudioEngine.toggleMute();
-});
-
-// Spuštění po načtení okna
-window.onload = function () {
-    highscoreDisplay.textContent = highScore;
-    cameraY = -TILE_SIZE * 1.5;
-    ensureLanes();
-    requestAnimationFrame(gameLoop);
-};
-</script>
+        window.onload = function() {
+            animate(performance.now());
+        };
+    </script>
 </body>
 </html>
+apps-fileview.texmex_20261210.08_p0
+cs_go_3d_tactical_shooter.html
+Zobrazuje se cs_go_3d_tactical_shooter.html.
