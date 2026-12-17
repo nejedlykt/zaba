@@ -1,0 +1,1135 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NEON HOPPER</title>
+    <style>
+        :root {
+            --bg-color: #05050d;
+            --neon-cyan: #00f5d4;
+            --neon-pink: #ff007f;
+            --neon-red: #ff0044;
+            --neon-yellow: #ffe600;
+            --ui-bg: rgba(7, 7, 20, 0.88);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            background-image: radial-gradient(circle at 50% 50%, #12102b 0%, #05050d 100%);
+            color: #ffffff;
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        #game-container {
+            position: relative;
+            box-shadow: 0 0 35px rgba(0, 245, 212, 0.25), 0 0 12px rgba(255, 0, 127, 0.2);
+            border: 2px solid rgba(0, 245, 212, 0.45);
+            border-radius: 10px;
+            overflow: hidden;
+            background: #070714;
+        }
+
+        canvas {
+            display: block;
+            background-color: #070714;
+        }
+
+        /* HUD - herní rozhraní */
+        #hud {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            padding: 15px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            pointer-events: none;
+            z-index: 10;
+        }
+
+        .score-box {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            text-shadow: 0 0 8px rgba(0, 245, 212, 0.8);
+        }
+
+        .score-label {
+            font-size: 11px;
+            letter-spacing: 1.5px;
+            color: rgba(255, 255, 255, 0.75);
+            text-transform: uppercase;
+        }
+
+        .score-val {
+            font-size: 26px;
+            font-weight: 800;
+            color: var(--neon-cyan);
+            line-height: 1;
+        }
+
+        .high-score-val {
+            font-size: 15px;
+            font-weight: 700;
+            color: var(--neon-yellow);
+            text-shadow: 0 0 8px rgba(255, 230, 0, 0.65);
+        }
+
+        #mute-btn {
+            pointer-events: auto;
+            background: rgba(15, 15, 35, 0.78);
+            border: 1px solid rgba(0, 245, 212, 0.55);
+            color: var(--neon-cyan);
+            border-radius: 50%;
+            width: 42px;
+            height: 42px;
+            font-size: 18px;
+            cursor: pointer;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            transition: all 0.2s ease;
+            box-shadow: 0 0 12px rgba(0, 245, 212, 0.25);
+        }
+
+        #mute-btn:hover {
+            background: rgba(0, 245, 212, 0.2);
+            transform: scale(1.08);
+        }
+
+        /* Překryvné obrazovky (Start / Game Over) */
+        .overlay {
+            position: absolute;
+            inset: 0;
+            background: var(--ui-bg);
+            backdrop-filter: blur(5px);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            padding: 30px;
+            z-index: 20;
+            transition: opacity 0.25s ease;
+        }
+
+        .overlay.hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .title {
+            font-size: 46px;
+            font-weight: 900;
+            letter-spacing: 3px;
+            margin-bottom: 12px;
+            color: #fff;
+            text-shadow: 0 0 10px var(--neon-cyan), 0 0 25px var(--neon-cyan), 0 0 40px var(--neon-pink);
+            line-height: 1.05;
+        }
+
+        .subtitle {
+            font-size: 14px;
+            color: rgba(255, 255, 255, 0.78);
+            letter-spacing: 1px;
+            margin-bottom: 28px;
+        }
+
+        .keys-hint {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 34px;
+            align-items: center;
+            font-size: 13px;
+            color: #a0e8de;
+        }
+
+        .key {
+            border: 1px solid rgba(0, 245, 212, 0.55);
+            padding: 4px 10px;
+            border-radius: 5px;
+            background: rgba(0, 245, 212, 0.12);
+            font-weight: bold;
+        }
+
+        .btn-primary {
+            background: transparent;
+            color: var(--neon-cyan);
+            border: 2px solid var(--neon-cyan);
+            padding: 14px 42px;
+            font-size: 18px;
+            font-weight: 800;
+            letter-spacing: 2px;
+            border-radius: 8px;
+            cursor: pointer;
+            text-transform: uppercase;
+            box-shadow: 0 0 16px rgba(0, 245, 212, 0.4), inset 0 0 10px rgba(0, 245, 212, 0.2);
+            transition: all 0.2s ease;
+        }
+
+        .btn-primary:hover {
+            background: var(--neon-cyan);
+            color: #05050d;
+            box-shadow: 0 0 28px var(--neon-cyan);
+            transform: translateY(-2px);
+        }
+
+        .death-reason {
+            font-size: 16px;
+            color: var(--neon-red);
+            font-weight: 700;
+            margin-bottom: 20px;
+            text-shadow: 0 0 10px rgba(255, 0, 68, 0.75);
+        }
+
+        .final-stats {
+            display: flex;
+            gap: 30px;
+            margin-bottom: 30px;
+            background: rgba(255, 255, 255, 0.05);
+            padding: 15px 30px;
+            border-radius: 8px;
+            border: 1px solid rgba(255, 255, 255, 0.12);
+        }
+
+        .stat-item {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .stat-item span:first-child {
+            font-size: 11px;
+            color: rgba(255, 255, 255, 0.65);
+            text-transform: uppercase;
+        }
+
+        .stat-item span:last-child {
+            font-size: 26px;
+            font-weight: 800;
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- HUD -->
+    <div id="hud">
+        <div class="score-box">
+            <span class="score-label">Skóre</span>
+            <span class="score-val" id="score-display">0</span>
+            <span class="high-score-val">Rekord: <span id="highscore-display">0</span></span>
+        </div>
+        <button id="mute-btn" title="Zapnout/Vypnout zvuk">🔊</button>
+    </div>
+
+    <!-- Úvodní obrazovka -->
+    <div id="start-screen" class="overlay">
+        <h1 class="title">NEON<br>HOPPER</h1>
+        <p class="subtitle">Přejdi neonovým městem, vyhni se vznášedlům a laserům.</p>
+        <div class="keys-hint">
+            <span class="key">ŠIPKY</span> nebo <span class="key">W A S D</span>
+        </div>
+        <button id="start-btn" class="btn-primary">HRÁT</button>
+    </div>
+
+    <!-- Game Over obrazovka -->
+    <div id="gameover-screen" class="overlay hidden">
+        <h2 class="title" style="font-size: 36px; text-shadow: 0 0 15px var(--neon-red);">KONEC HRY</h2>
+        <div id="death-reason" class="death-reason">Srazilo tě vznášedlo</div>
+        <div class="final-stats">
+            <div class="stat-item">
+                <span>Skóre</span>
+                <span id="final-score" style="color: var(--neon-cyan);">0</span>
+            </div>
+            <div class="stat-item">
+                <span>Rekord</span>
+                <span id="final-highscore" style="color: var(--neon-yellow);">0</span>
+            </div>
+        </div>
+        <button id="restart-btn" class="btn-primary">HRÁT ZNOVU</button>
+        <p class="subtitle" style="margin-top: 15px; margin-bottom: 0; font-size: 12px;">nebo stiskni MEZERNÍK / ENTER</p>
+    </div>
+</div>
+
+<script>
+/**
+ * ==========================================
+ * NEON HOPPER - Kompletní herní engine
+ * ==========================================
+ */
+
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+// UI Elementy
+const scoreDisplay = document.getElementById('score-display');
+const highscoreDisplay = document.getElementById('highscore-display');
+const startScreen = document.getElementById('start-screen');
+const gameoverScreen = document.getElementById('gameover-screen');
+const startBtn = document.getElementById('start-btn');
+const restartBtn = document.getElementById('restart-btn');
+const muteBtn = document.getElementById('mute-btn');
+const deathReasonEl = document.getElementById('death-reason');
+const finalScoreEl = document.getElementById('final-score');
+const finalHighscoreEl = document.getElementById('final-highscore');
+
+// Konfigurace mřížky a plátna
+const TILE_SIZE = 50;
+const COLS = 11;
+const CANVAS_WIDTH = COLS * TILE_SIZE; // 550 px
+const CANVAS_HEIGHT = Math.min(700, Math.max(550, window.innerHeight - 40));
+
+canvas.width = CANVAS_WIDTH;
+canvas.height = CANVAS_HEIGHT;
+
+// Zvukový engine (Web Audio API)
+const AudioEngine = {
+    ctx: null,
+    muted: false,
+    init() {
+        if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtx) this.ctx = new AudioCtx();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+            this.ctx.resume();
+        }
+    },
+    toggleMute() {
+        this.muted = !this.muted;
+        muteBtn.textContent = this.muted ? '🔇' : '🔊';
+    },
+    playJump() {
+        if (this.muted || !this.ctx) return;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'triangle';
+        const now = this.ctx.currentTime;
+        osc.frequency.setValueAtTime(220, now);
+        osc.frequency.exponentialRampToValueAtTime(520, now + 0.09);
+        gain.gain.setValueAtTime(0.12, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.12);
+    },
+    playCoin() {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        [660, 990].forEach((freq, i) => {
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(freq, now + i * 0.06);
+            gain.gain.setValueAtTime(0.12, now + i * 0.06);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.06 + 0.15);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now + i * 0.06);
+            osc.stop(now + i * 0.06 + 0.16);
+        });
+    },
+    playLaserWarn() {
+        if (this.muted || !this.ctx) return;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sawtooth';
+        const now = this.ctx.currentTime;
+        osc.frequency.setValueAtTime(140, now);
+        osc.frequency.linearRampToValueAtTime(180, now + 0.08);
+        gain.gain.setValueAtTime(0.03, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.11);
+    },
+    playGameOver() {
+        if (this.muted || !this.ctx) return;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sawtooth';
+        const now = this.ctx.currentTime;
+        osc.frequency.setValueAtTime(300, now);
+        osc.frequency.exponentialRampToValueAtTime(45, now + 0.45);
+        gain.gain.setValueAtTime(0.18, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.48);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.5);
+    }
+};
+
+// Herní stav
+let gameState = 'START'; // START, PLAYING, GAMEOVER
+let lanes = new Map();   // key: row index (0, 1, 2...), value: lane object
+let maxGeneratedRow = -1;
+let particles = [];
+let bonusScore = 0;
+let highestRow = 0;
+let highScore = parseInt(localStorage.getItem('neon_hopper_highscore') || '0', 10);
+let cameraY = 0;         // Světová Y souřadnice spodního okraje obrazovky (roste nahoru)
+let hasMoved = false;
+let globalTime = 0;
+let lastFrameTime = 0;
+let inputQueue = [];
+
+// Hráč (Robot)
+const player = {
+    col: Math.floor(COLS / 2),
+    row: 0,
+    x: Math.floor(COLS / 2) * TILE_SIZE,
+    y: 0,
+    facing: 'up', // up, down, left, right
+    isJumping: false,
+    jumpTimer: 0,
+    jumpDuration: 0.125, // 125 ms
+    startX: 0,
+    startY: 0,
+    targetX: 0,
+    targetY: 0,
+    targetCol: 0,
+    targetRow: 0,
+    scale: 1
+};
+
+// Pomocné funkce pro převod souřadnic
+function worldYToScreenY(worldY) {
+    // worldY = 0 je úplně dole na startu; směrem nahoru roste
+    return CANVAS_HEIGHT - (worldY - cameraY) - TILE_SIZE;
+}
+
+function getDifficultyMultiplier() {
+    // Každých 15 řádků mírné zrychlení (max 1.85x)
+    return Math.min(1.85, 1 + Math.floor(highestRow / 15) * 0.08);
+}
+
+// Spawn částic (jiskry, sebrání buňky)
+function spawnParticles(worldX, worldY, color, count = 10, speed = 120) {
+    for (let i = 0; i < count; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const spd = (0.4 + Math.random() * 0.8) * speed;
+        particles.push({
+            x: worldX,
+            y: worldY,
+            vx: Math.cos(angle) * spd,
+            vy: Math.sin(angle) * spd,
+            life: 0.35 + Math.random() * 0.25,
+            maxLife: 0.5,
+            color: color,
+            size: 2 + Math.random() * 3
+        });
+    }
+}
+
+// Generování jednoho řádku (pásu)
+function generateLane(row) {
+    // Prvních 5 řádků je vždy bezpečných bez překážek
+    if (row < 5) {
+        return {
+            row,
+            type: 'safe',
+            obstacles: [],
+            entities: [],
+            coin: null
+        };
+    }
+
+    const diff = getDifficultyMultiplier();
+    const prevLane = lanes.get(row - 1);
+    let type = 'safe';
+
+    const rand = Math.random();
+    const laserChance = Math.min(0.22, 0.1 + highestRow * 0.0012);
+
+    if (prevLane && prevLane.type === 'road' && Math.random() < 0.45) {
+        type = 'road';
+    } else if (prevLane && prevLane.type === 'river' && Math.random() < 0.45) {
+        type = 'river';
+    } else {
+        if (rand < 0.28) type = 'safe';
+        else if (rand < 0.60) type = 'road';
+        else if (rand < 0.85) type = 'river';
+        else type = 'laser';
+        if (Math.random() < laserChance && prevLane && prevLane.type !== 'laser') {
+            type = 'laser';
+        }
+    }
+
+    const lane = {
+        row,
+        type,
+        obstacles: [],
+        entities: [],
+        coin: null,
+        dir: Math.random() < 0.5 ? 1 : -1,
+        speed: 0,
+        laserTimer: Math.random() * 4,
+        laserState: 'off', // off, warn, on
+        warnedThisCycle: false
+    };
+
+    if (type === 'safe') {
+        // Generování sloupů (vždy necháme alespoň 2 volná místa)
+        const obstacleCount = 1 + Math.floor(Math.random() * 3);
+        const freeCols = new Set();
+        for (let c = 0; c < COLS; c++) freeCols.add(c);
+
+        const guaranteedCol = Math.floor(Math.random() * COLS);
+        freeCols.delete(guaranteedCol);
+
+        const colArray = Array.from(freeCols);
+        for (let i = 0; i < obstacleCount && colArray.length > 2; i++) {
+            const idx = Math.floor(Math.random() * colArray.length);
+            const col = colArray.splice(idx, 1)[0];
+            lane.obstacles.push(col);
+        }
+
+        // Náhodná energetická buňka na volném místě
+        if (Math.random() < 0.28 && colArray.length > 0) {
+            const coinCol = colArray[Math.floor(Math.random() * colArray.length)];
+            lane.coin = { col: coinCol, collected: false };
+        }
+    } else if (type === 'road') {
+        lane.speed = (85 + Math.random() * 85) * diff;
+        const colors = ['#ff007f', '#ff6b00', '#00b4d8'];
+        const carColor = colors[Math.floor(Math.random() * colors.length)];
+        const carCount = 2 + Math.floor(Math.random() * 2);
+        const carWidth = (1.3 + Math.random() * 0.9) * TILE_SIZE;
+        const spacing = (CANVAS_WIDTH + 120) / carCount;
+        const offset = Math.random() * spacing;
+
+        for (let i = 0; i < carCount; i++) {
+            lane.entities.push({
+                x: (i * spacing + offset) % (CANVAS_WIDTH + 120) - 60,
+                width: carWidth,
+                height: TILE_SIZE * 0.72,
+                color: carColor
+            });
+        }
+    } else if (type === 'river') {
+        lane.speed = (60 + Math.random() * 55) * diff;
+        const platCount = 2 + (Math.random() < 0.5 ? 1 : 0);
+        const platWidth = (2.1 + Math.random() * 0.8) * TILE_SIZE;
+        const spacing = (CANVAS_WIDTH + 140) / platCount;
+        const offset = Math.random() * spacing;
+
+        for (let i = 0; i < platCount; i++) {
+            lane.entities.push({
+                x: (i * spacing + offset) % (CANVAS_WIDTH + 140) - 70,
+                width: platWidth,
+                height: TILE_SIZE * 0.82
+            });
+        }
+
+        // Náhodná mince připevněná k první plošině
+        if (Math.random() < 0.25 && lane.entities.length > 0) {
+            lane.coin = { entityIndex: 0, offsetX: lane.entities[0].width / 2, collected: false };
+        }
+    } else if (type === 'laser') {
+        // Laserový pás má cyklus: off (2.0s) -> warn (0.8s) -> on (1.2s)
+        lane.laserTimer = Math.random() * 3.5;
+    }
+
+    return lane;
+}
+
+function ensureLanes() {
+    const topVisibleRow = Math.ceil((cameraY + CANVAS_HEIGHT) / TILE_SIZE) + 5;
+    while (maxGeneratedRow < topVisibleRow) {
+        maxGeneratedRow++;
+        lanes.set(maxGeneratedRow, generateLane(maxGeneratedRow));
+    }
+
+    const bottomCleanupRow = Math.floor(cameraY / TILE_SIZE) - 5;
+    for (const rowKey of lanes.keys()) {
+        if (rowKey < bottomCleanupRow) {
+            lanes.delete(rowKey);
+        }
+    }
+}
+
+// Reset / Start hry
+function resetGame() {
+    lanes.clear();
+    particles = [];
+    inputQueue = [];
+    maxGeneratedRow = -1;
+    bonusScore = 0;
+    highestRow = 0;
+    cameraY = -TILE_SIZE * 1.5;
+    hasMoved = false;
+
+    player.col = Math.floor(COLS / 2);
+    player.row = 0;
+    player.x = player.col * TILE_SIZE;
+    player.y = player.row * TILE_SIZE;
+    player.facing = 'up';
+    player.isJumping = false;
+    player.scale = 1;
+
+    ensureLanes();
+    updateScoreUI();
+    gameState = 'PLAYING';
+    startScreen.classList.add('hidden');
+    gameoverScreen.classList.add('hidden');
+}
+
+function triggerGameOver(reason) {
+    if (gameState === 'GAMEOVER') return;
+    gameState = 'GAMEOVER';
+    AudioEngine.playGameOver();
+
+    spawnParticles(player.x + TILE_SIZE / 2, player.y + TILE_SIZE / 2, '#ff0044', 24, 180);
+
+    const totalScore = highestRow + bonusScore;
+    if (totalScore > highScore) {
+        highScore = totalScore;
+        localStorage.setItem('neon_hopper_highscore', highScore.toString());
+    }
+
+    updateScoreUI();
+    deathReasonEl.textContent = reason;
+    finalScoreEl.textContent = totalScore;
+    finalHighscoreEl.textContent = highScore;
+    gameoverScreen.classList.remove('hidden');
+}
+
+function updateScoreUI() {
+    const total = highestRow + bonusScore;
+    scoreDisplay.textContent = total;
+    highscoreDisplay.textContent = Math.max(highScore, total);
+}
+
+// Zpracování pokusu o skok
+function attemptJump(dir) {
+    if (gameState !== 'PLAYING') return;
+    if (player.isJumping) {
+        if (inputQueue.length < 2) inputQueue.push(dir);
+        return;
+    }
+
+    let nextCol = Math.round(player.x / TILE_SIZE);
+    let nextRow = player.row;
+
+    if (dir === 'up') nextRow++;
+    if (dir === 'down') nextRow--;
+    if (dir === 'left') nextCol--;
+    if (dir === 'right') nextCol++;
+
+    player.facing = dir;
+
+    if (nextCol < 0 || nextCol >= COLS) return;
+    if (nextRow < 0) return;
+
+    const targetLane = lanes.get(nextRow);
+    if (targetLane && targetLane.type === 'safe' && targetLane.obstacles.includes(nextCol)) {
+        return;
+    }
+
+    hasMoved = true;
+    player.isJumping = true;
+    player.jumpTimer = 0;
+    player.startX = player.x;
+    player.startY = player.y;
+    player.targetCol = nextCol;
+    player.targetRow = nextRow;
+    player.targetX = nextCol * TILE_SIZE;
+    player.targetY = nextRow * TILE_SIZE;
+
+    AudioEngine.playJump();
+    spawnParticles(player.x + TILE_SIZE / 2, player.y + TILE_SIZE / 2, '#00f5d4', 6, 80);
+}
+
+// Hlavní aktualizační smyčka (Update)
+function update(dt) {
+    globalTime += dt;
+
+    for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.life -= dt;
+        if (p.life <= 0) particles.splice(i, 1);
+    }
+
+    if (gameState !== 'PLAYING') return;
+
+    // 1. Kamera (lerp nahoru + samovolný posun po prvním kroku)
+    const desiredCameraY = player.y - TILE_SIZE * 3;
+    if (desiredCameraY > cameraY) {
+        cameraY += (desiredCameraY - cameraY) * Math.min(1, dt * 6);
+    }
+    if (hasMoved) {
+        const pushSpeed = 16 + Math.min(18, highestRow * 0.15);
+        cameraY += pushSpeed * dt;
+    }
+
+    ensureLanes();
+
+    // 2. Aktualizace pásů
+    for (const lane of lanes.values()) {
+        if (lane.type === 'road' || lane.type === 'river') {
+            const wrapLimit = CANVAS_WIDTH + 140;
+            for (const ent of lane.entities) {
+                ent.x += lane.dir * lane.speed * dt;
+                if (lane.dir === 1 && ent.x > CANVAS_WIDTH + 70) {
+                    ent.x -= wrapLimit;
+                } else if (lane.dir === -1 && ent.x + ent.width < -70) {
+                    ent.x += wrapLimit;
+                }
+            }
+        } else if (lane.type === 'laser') {
+            lane.laserTimer = (lane.laserTimer + dt) % 4.0;
+            if (lane.laserTimer < 2.0) {
+                lane.laserState = 'off';
+                lane.warnedThisCycle = false;
+            } else if (lane.laserTimer < 2.8) {
+                lane.laserState = 'warn';
+                if (!lane.warnedThisCycle && Math.abs(lane.row - player.row) <= 4) {
+                    AudioEngine.playLaserWarn();
+                    lane.warnedThisCycle = true;
+                }
+            } else {
+                lane.laserState = 'on';
+            }
+        }
+    }
+
+    // 3. Animace skoku hráče
+    if (player.isJumping) {
+        player.jumpTimer += dt;
+        const t = Math.min(1, player.jumpTimer / player.jumpDuration);
+        player.x = player.startX + (player.targetX - player.startX) * t;
+        player.y = player.startY + (player.targetY - player.startY) * t;
+        player.scale = 1 + Math.sin(t * Math.PI) * 0.25;
+
+        if (t >= 1) {
+            player.isJumping = false;
+            player.scale = 1;
+            player.row = player.targetRow;
+            player.col = player.targetCol;
+            player.y = player.targetY;
+
+            if (player.row > highestRow) {
+                highestRow = player.row;
+                updateScoreUI();
+            }
+
+            if (inputQueue.length > 0) {
+                attemptJump(inputQueue.shift());
+            }
+        }
+    }
+
+    // 4. Detekce kolizí
+    const currentLane = lanes.get(player.row);
+    const pCenterX = player.x + TILE_SIZE / 2;
+    const pMargin = TILE_SIZE * 0.2;
+    const pLeft = player.x + pMargin;
+    const pRight = player.x + TILE_SIZE - pMargin;
+
+    if (currentLane) {
+        if (currentLane.type === 'safe' && currentLane.coin && !currentLane.coin.collected) {
+            const coinX = currentLane.coin.col * TILE_SIZE + TILE_SIZE / 2;
+            if (Math.abs(pCenterX - coinX) < TILE_SIZE * 0.45 && !player.isJumping) {
+                currentLane.coin.collected = true;
+                bonusScore += 5;
+                updateScoreUI();
+                AudioEngine.playCoin();
+                spawnParticles(coinX, player.y + TILE_SIZE / 2, '#ffe600', 14, 130);
+            }
+        }
+
+        if (currentLane.type === 'road') {
+            for (const car of currentLane.entities) {
+                if (pRight > car.x + 6 && pLeft < car.x + car.width - 6) {
+                    triggerGameOver('Srazilo tě neonové vznášedlo!');
+                    return;
+                }
+            }
+        }
+
+        if (currentLane.type === 'river' && !player.isJumping) {
+            let onPlatform = false;
+            for (let i = 0; i < currentLane.entities.length; i++) {
+                const plat = currentLane.entities[i];
+                if (pCenterX >= plat.x - 4 && pCenterX <= plat.x + plat.width + 4) {
+                    onPlatform = true;
+                    player.x += currentLane.dir * currentLane.speed * dt;
+
+                    if (currentLane.coin && !currentLane.coin.collected && currentLane.coin.entityIndex === i) {
+                        const coinX = plat.x + currentLane.coin.offsetX;
+                        if (Math.abs(pCenterX - coinX) < TILE_SIZE * 0.5) {
+                            currentLane.coin.collected = true;
+                            bonusScore += 5;
+                            updateScoreUI();
+                            AudioEngine.playCoin();
+                            spawnParticles(coinX, player.y + TILE_SIZE / 2, '#ffe600', 14, 130);
+                        }
+                    }
+                    break;
+                }
+            }
+
+            if (!onPlatform) {
+                triggerGameOver('Spadl jsi do energetického kanálu!');
+                return;
+            }
+
+            if (player.x < -TILE_SIZE * 0.6 || player.x > CANVAS_WIDTH - TILE_SIZE * 0.4) {
+                triggerGameOver('Plošina tě odnesla mimo zónu!');
+                return;
+            }
+        }
+
+        if (currentLane.type === 'laser' && currentLane.laserState === 'on' && !player.isJumping) {
+            triggerGameOver('Zasáhl tě bezpečnostní laser!');
+            return;
+        }
+    }
+
+    // 5. Kontrola spodní hrany obrazovky
+    if (worldYToScreenY(player.y) > CANVAS_HEIGHT + 10) {
+        triggerGameOver('Dostihla tě temnota!');
+    }
+}
+
+// Vykreslování robota
+function drawRobot(screenX, screenY) {
+    const cx = screenX + TILE_SIZE / 2;
+    const cy = screenY + TILE_SIZE / 2;
+
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.scale(player.scale, player.scale);
+
+    ctx.shadowBlur = 14;
+    ctx.shadowColor = '#00f5d4';
+
+    if (player.isJumping) {
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.4)';
+        ctx.beginPath();
+        ctx.ellipse(0, 14, 13, 6, 0, 0, Math.PI * 2);
+        ctx.fill();
+    }
+
+    ctx.fillStyle = '#e0fbfc';
+    ctx.strokeStyle = '#00f5d4';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(-14, -14, 28, 28, 7);
+    ctx.fill();
+    ctx.stroke();
+
+    // Anténka
+    ctx.shadowBlur = 8;
+    ctx.strokeStyle = '#00f5d4';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(0, -14);
+    ctx.lineTo(0, -22 + Math.sin(globalTime * 10) * 1.5);
+    ctx.stroke();
+
+    ctx.fillStyle = '#ff007f';
+    ctx.shadowColor = '#ff007f';
+    ctx.beginPath();
+    ctx.arc(0, -23 + Math.sin(globalTime * 10) * 1.5, 3.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Displej a oči
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = '#0a0a1f';
+    let eyeOffsetX = 0;
+    let eyeOffsetY = 0;
+    if (player.facing === 'left') eyeOffsetX = -4;
+    if (player.facing === 'right') eyeOffsetX = 4;
+    if (player.facing === 'up') eyeOffsetY = -4;
+    if (player.facing === 'down') eyeOffsetY = 3;
+
+    ctx.beginPath();
+    ctx.roundRect(-10 + eyeOffsetX * 0.5, -7 + eyeOffsetY * 0.5, 20, 10, 3);
+    ctx.fill();
+
+    ctx.fillStyle = '#00f5d4';
+    ctx.shadowBlur = 6;
+    ctx.shadowColor = '#00f5d4';
+    ctx.beginPath();
+    ctx.arc(-4 + eyeOffsetX * 0.8, -2 + eyeOffsetY * 0.5, 2.2, 0, Math.PI * 2);
+    ctx.arc(4 + eyeOffsetX * 0.8, -2 + eyeOffsetY * 0.5, 2.2, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+}
+
+function drawCoin(x, y) {
+    const bob = Math.sin(globalTime * 6 + x) * 2.5;
+    ctx.save();
+    ctx.translate(x, y + bob);
+    ctx.rotate(globalTime * 3);
+    ctx.shadowBlur = 12;
+    ctx.shadowColor = '#ffe600';
+    ctx.fillStyle = '#ffe600';
+    ctx.beginPath();
+    ctx.rect(-7, -7, 14, 14);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.rect(-3, -3, 6, 6);
+    ctx.fill();
+    ctx.restore();
+}
+
+// Hlavní vykreslovací funkce
+function render() {
+    ctx.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+
+    const visibleBottomRow = Math.floor(cameraY / TILE_SIZE) - 1;
+    const visibleTopRow = Math.ceil((cameraY + CANVAS_HEIGHT) / TILE_SIZE) + 1;
+
+    for (let r = visibleBottomRow; r <= visibleTopRow; r++) {
+        const lane = lanes.get(r);
+        if (!lane) continue;
+        const sy = worldYToScreenY(r * TILE_SIZE);
+
+        if (lane.type === 'safe') {
+            ctx.fillStyle = '#0c1022';
+            ctx.fillRect(0, sy, CANVAS_WIDTH, TILE_SIZE);
+            ctx.strokeStyle = 'rgba(0, 245, 212, 0.14)';
+            ctx.lineWidth = 1;
+            ctx.strokeRect(0, sy, CANVAS_WIDTH, TILE_SIZE);
+
+            for (let c = 1; c < COLS; c++) {
+                ctx.beginPath();
+                ctx.moveTo(c * TILE_SIZE, sy);
+                ctx.lineTo(c * TILE_SIZE, sy + TILE_SIZE);
+                ctx.stroke();
+            }
+
+            for (const obsCol of lane.obstacles) {
+                const ox = obsCol * TILE_SIZE + 7;
+                const oy = sy + 7;
+                const size = TILE_SIZE - 14;
+                ctx.save();
+                ctx.fillStyle = '#181c36';
+                ctx.strokeStyle = '#00f5d4';
+                ctx.lineWidth = 2;
+                ctx.shadowBlur = 10;
+                ctx.shadowColor = 'rgba(0, 245, 212, 0.5)';
+                ctx.beginPath();
+                ctx.roundRect(ox, oy, size, size, 6);
+                ctx.fill();
+                ctx.stroke();
+                ctx.fillStyle = 'rgba(0, 245, 212, 0.25)';
+                ctx.beginPath();
+                ctx.roundRect(ox + 8, oy + 8, size - 16, size - 16, 3);
+                ctx.fill();
+                ctx.restore();
+            }
+
+            if (lane.coin && !lane.coin.collected) {
+                drawCoin(lane.coin.col * TILE_SIZE + TILE_SIZE / 2, sy + TILE_SIZE / 2);
+            }
+        } else if (lane.type === 'road') {
+            ctx.fillStyle = '#120e1e';
+            ctx.fillRect(0, sy, CANVAS_WIDTH, TILE_SIZE);
+            ctx.strokeStyle = 'rgba(255, 0, 127, 0.24)';
+            ctx.setLineDash([12, 16]);
+            ctx.beginPath();
+            ctx.moveTo(0, sy + TILE_SIZE / 2);
+            ctx.lineTo(CANVAS_WIDTH, sy + TILE_SIZE / 2);
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            for (const car of lane.entities) {
+                const cy = sy + (TILE_SIZE - car.height) / 2;
+                ctx.save();
+                ctx.fillStyle = '#1c1530';
+                ctx.strokeStyle = car.color;
+                ctx.lineWidth = 2.5;
+                ctx.shadowBlur = 14;
+                ctx.shadowColor = car.color;
+                ctx.beginPath();
+                ctx.roundRect(car.x, cy, car.width, car.height, 9);
+                ctx.fill();
+                ctx.stroke();
+
+                ctx.fillStyle = '#ffffff';
+                ctx.shadowBlur = 8;
+                const lightX = lane.dir === 1 ? car.x + car.width - 6 : car.x + 2;
+                ctx.fillRect(lightX, cy + 6, 4, 8);
+                ctx.fillRect(lightX, cy + car.height - 14, 4, 8);
+                ctx.restore();
+            }
+        } else if (lane.type === 'river') {
+            ctx.fillStyle = '#061f1f';
+            ctx.fillRect(0, sy, CANVAS_WIDTH, TILE_SIZE);
+            const waveShift = (globalTime * 40 * lane.dir) % 60;
+            ctx.strokeStyle = 'rgba(0, 245, 212, 0.2)';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            for (let x = -60; x < CANVAS_WIDTH + 60; x += 60) {
+                ctx.moveTo(x + waveShift, sy + TILE_SIZE * 0.35);
+                ctx.lineTo(x + waveShift + 26, sy + TILE_SIZE * 0.35);
+                ctx.moveTo(x + waveShift + 15, sy + TILE_SIZE * 0.7);
+                ctx.lineTo(x + waveShift + 42, sy + TILE_SIZE * 0.7);
+            }
+            ctx.stroke();
+
+            for (let i = 0; i < lane.entities.length; i++) {
+                const plat = lane.entities[i];
+                const py = sy + (TILE_SIZE - plat.height) / 2;
+                ctx.save();
+                ctx.fillStyle = '#1b2838';
+                ctx.strokeStyle = '#00f5d4';
+                ctx.lineWidth = 2;
+                ctx.shadowBlur = 8;
+                ctx.shadowColor = 'rgba(0, 245, 212, 0.4)';
+                ctx.beginPath();
+                ctx.roundRect(plat.x, py, plat.width, plat.height, 6);
+                ctx.fill();
+                ctx.stroke();
+                ctx.fillStyle = 'rgba(0, 245, 212, 0.18)';
+                ctx.fillRect(plat.x + 8, py + 8, plat.width - 16, plat.height - 16);
+                ctx.restore();
+
+                if (lane.coin && !lane.coin.collected && lane.coin.entityIndex === i) {
+                    drawCoin(plat.x + lane.coin.offsetX, sy + TILE_SIZE / 2);
+                }
+            }
+        } else if (lane.type === 'laser') {
+            ctx.fillStyle = '#1a0a14';
+            ctx.fillRect(0, sy, CANVAS_WIDTH, TILE_SIZE);
+
+            ctx.fillStyle = lane.laserState === 'off' ? '#442030' : '#ff0044';
+            ctx.fillRect(0, sy + 8, 10, TILE_SIZE - 16);
+            ctx.fillRect(CANVAS_WIDTH - 10, sy + 8, 10, TILE_SIZE - 16);
+
+            if (lane.laserState === 'warn') {
+                const blink = Math.sin(globalTime * 35) > 0;
+                ctx.save();
+                ctx.strokeStyle = blink ? '#ff0044' : 'rgba(255, 0, 68, 0.4)';
+                ctx.lineWidth = 2;
+                ctx.setLineDash([8, 8]);
+                ctx.beginPath();
+                ctx.moveTo(10, sy + TILE_SIZE / 2);
+                ctx.lineTo(CANVAS_WIDTH - 10, sy + TILE_SIZE / 2);
+                ctx.stroke();
+                ctx.setLineDash([]);
+                ctx.restore();
+            } else if (lane.laserState === 'on') {
+                ctx.save();
+                ctx.shadowBlur = 18;
+                ctx.shadowColor = '#ff0044';
+                ctx.strokeStyle = '#ff0044';
+                ctx.lineWidth = 10;
+                ctx.beginPath();
+                ctx.moveTo(10, sy + TILE_SIZE / 2);
+                ctx.lineTo(CANVAS_WIDTH - 10, sy + TILE_SIZE / 2);
+                ctx.stroke();
+
+                ctx.strokeStyle = '#ffffff';
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                ctx.moveTo(10, sy + TILE_SIZE / 2);
+                ctx.lineTo(CANVAS_WIDTH - 10, sy + TILE_SIZE / 2);
+                ctx.stroke();
+                ctx.restore();
+            }
+        }
+    }
+
+    if (gameState !== 'GAMEOVER') {
+        drawRobot(player.x, worldYToScreenY(player.y));
+    }
+
+    for (const p of particles) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+        ctx.fillStyle = p.color;
+        ctx.shadowBlur = 8;
+        ctx.shadowColor = p.color;
+        ctx.fillRect(p.x - p.size / 2, worldYToScreenY(p.y) - p.size / 2 + TILE_SIZE / 2, p.size, p.size);
+        ctx.restore();
+    }
+}
+
+// Hlavní herní smyčka s delta time
+function gameLoop(timestamp) {
+    if (!lastFrameTime) lastFrameTime = timestamp;
+    const dt = Math.min(0.05, (timestamp - lastFrameTime) / 1000);
+    lastFrameTime = timestamp;
+
+    update(dt);
+    render();
+    requestAnimationFrame(gameLoop);
+}
+
+// Ovládání klávesnicí
+window.addEventListener('keydown', (e) => {
+    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
+        e.preventDefault();
+    }
+    if (e.repeat) return;
+
+    if ((gameState === 'GAMEOVER' || gameState === 'START') && (e.code === 'Space' || e.code === 'Enter')) {
+        AudioEngine.init();
+        resetGame();
+        return;
+    }
+
+    if (gameState === 'PLAYING') {
+        AudioEngine.init();
+        if (e.code === 'ArrowUp' || e.code === 'KeyW') attemptJump('up');
+        else if (e.code === 'ArrowDown' || e.code === 'KeyS') attemptJump('down');
+        else if (e.code === 'ArrowLeft' || e.code === 'KeyA') attemptJump('left');
+        else if (e.code === 'ArrowRight' || e.code === 'KeyD') attemptJump('right');
+    }
+});
+
+// Tlačítka UI
+startBtn.addEventListener('click', () => {
+    AudioEngine.init();
+    resetGame();
+});
+
+restartBtn.addEventListener('click', () => {
+    AudioEngine.init();
+    resetGame();
+});
+
+muteBtn.addEventListener('click', () => {
+    AudioEngine.init();
+    AudioEngine.toggleMute();
+});
+
+// Spuštění po načtení okna
+window.onload = function () {
+    highscoreDisplay.textContent = highScore;
+    cameraY = -TILE_SIZE * 1.5;
+    ensureLanes();
+    requestAnimationFrame(gameLoop);
+};
+</script>
+</body>
+</html>
